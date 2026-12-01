@@ -261,6 +261,25 @@ def main():
               and not c["on"] and not d["on"] and not e["on"])
         print(("PASS" if ok else "FAIL"), "Band Ninja pack-up countdown" + ("" if ok else f" {[a, b, c, d, e]}"))
         failures += 0 if ok else 1
+        # 2.34.0: pass-off line = big numbers in the Ninja slide's PASS-OFF LINE card (not on the Club slide)
+        def linectx(t):
+            c = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
+            c.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
+            c.route("https://script.google.com/**", lambda r: r.fulfill(status=200, content_type="application/json",
+                    body='{"ok":true,"block":"1st","waiting":3,"passedToday":12}' if "a=line" in r.request.url else '{"ok":true}'))
+            c.add_init_script("localStorage.setItem('agendaBoard.settings', JSON.stringify({closingUrl: 'https://script.google.com/macros/s/x/exec'}))")
+            pg = c.new_page(); pg.clock.install(time=t); pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(300)
+            pg.clock.fast_forward("00:03"); pg.wait_for_timeout(300)
+            return c, pg
+        ctx, page = linectx("2026-11-10T08:00:00")
+        ln = page.evaluate("window.__agendaBoard.stats().line"); box = page.locator("#linePill").bounding_box()
+        if shots_dir: page.screenshot(path=str(shots_dir / "ninja_line.png"))
+        ctx.close()
+        ctx, page = linectx("2026-11-10T09:30:00"); lc = page.evaluate("window.__agendaBoard.stats().line"); ctx.close()
+        ctx, page = linectx("2026-11-06T08:00:00"); lr = page.evaluate("window.__agendaBoard.stats().line"); ctx.close()
+        ok = ln == "3 WAITING 12 PASSED TODAY" and box and box["x"] > 1600 * 0.66 and box["y"] > 900 * 0.27 and lc == "" and lr == ""
+        print(("PASS" if ok else "FAIL"), "pass-off line card (Ninja only)" + ("" if ok else f" {[ln, box, lc, lr]}"))
+        failures += 0 if ok else 1
         # 2.33.0: Club slide (Modern Band) 9:09–9:49 on IF days: Band Ninja deck, countdown, pack-up at 9:43, no line/jobs/scores
         LINKS = "localStorage.setItem('agendaBoard.settings', JSON.stringify({clubLink1: 'Guitar Resources | https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz12345/view?usp=sharing'}))"
         ctx, page = packctx("2026-11-10T09:30:00", LINKS)
@@ -1042,7 +1061,7 @@ def main():
         if shots_dir: page.screenshot(path=str(shots_dir / "line_pill.png"))
         ctx.close()
         ok = st["shown"] and "PASS-OFFS THIS WEEK" in st["text"] and lead == "4TH BLOCK" and "Q2: 61" in st["text"] \
-            and "4 waiting" in ln and "11 passed today" in ln
+            and ln == "4 WAITING 11 PASSED TODAY"
         print(("PASS" if ok else "FAIL"), f"{'welcome stats + line count':34s}" + ("" if ok else f" {st} {lead!r} {ln!r}"))
         failures += 0 if ok else 1
         browser.close()

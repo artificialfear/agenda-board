@@ -2,6 +2,13 @@
 
 
 
+## 2.34.0 — 2026-12-01 (Mat)
+- **Big pass-off line on the Band Ninja slides.** The top of the right column is now a PASS-OFF LINE card with huge numbers:
+  how many are **WAITING** in the Dojo line (gold) and how many **PASSED TODAY**. The numbers pop a little when they change and
+  update about every 30 seconds. The small pill on the gold line is gone.
+- The QR card is now a small white card at the bottom-right (QR + "Scan to view your Band Ninja progress"). The red Band Ninja
+  picture and the ninja silhouettes over the QR are removed. Same on all three Ninja slides.
+
 ## 2.33.0 — 2026-12-01 (Mat)
 - **Modern Band Club slide.** On every IF day (Tuesdays now, Thursdays after the semester switch) the board shows the new
   "Club Time: Modern Band" slide during club time, 9:09–9:49, whether or not clubs meet that day. It's the last slide in the

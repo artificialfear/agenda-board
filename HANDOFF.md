@@ -34,6 +34,17 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/1/2026: big pass-off line card on the Ninja slides (build 2.34.0)
+- Mat: QR/progress much smaller, queue + passed much larger. Chose numbers only (no names; boardLine_ returns counts only)
+  and removing the red Band Ninja picture.
+- Slides (all three): new nj8/nj7/nj6_linecard (copy of the top-left card) at x 67.5–97%, y 16.7–68% + nj*_linehead
+  ("PASS-OFF LINE" / "Join the line in the Band Ninja Dojo."). QR card (p3_i10 / _0_10 / _0_25) moved to y 70.7–90.7%, QR
+  image 16.7% high at its left, "SCAN TO VIEW…" text to its right (middle-aligned). Deleted the silhouettes (_0_81/80/79) and
+  the red picture (_1_3, _0_13, _0_28).
+- Board: #linePill is now a 2-column grid of big numbers placed inside that card (linePlace: x 67.5%, w 29.5%, y 28.5%,
+  h 37%, font 20% of slide height); .bump animation when a number changes. stats().line = "3 WAITING 12 PASSED TODAY".
+  Still Ninja-only (not Club), still needs closingUrl. Tests: "pass-off line card (Ninja only)", "welcome stats + line count".
+
 ## 12/1/2026: Modern Band Club slide (build 2.33.0)
 - Mat: IF days have clubs 9:09–9:49 (between 2nd and 3rd); his club is Modern Band (guitar, bass, drumset, keyboard basics).
   Chose: Club slide every IF day (follows the IF day to Thursday), same as Ninja at the end (countdown → pack-up at 9:43, no
