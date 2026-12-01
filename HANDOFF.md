@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.35.0 — see 12/1 below, ClosingScores v1.14 @17, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.35.0 — see 12/1 below, ClosingScores v1.15 @18, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -35,6 +35,7 @@
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
 ## 12/1/2026: faster queue (build 2.36.0, ClosingScores.gs v1.15; with Dojo v89 / Hub v118 in raven-hub-code)
+- DEPLOYED: ClosingScores v1.15 @18 (12:17 PM, via Chrome, live was v1.14 exactly); Dojo v89 + Hub v118 via deploy.sh.
 - Mat: make the whole line faster (join → Hub, Call/pass → student, board). Board LINE_EVERY 3 s (smoke "line count refreshes
   within 4 s", break-tested at 6 s); boardLine_ cache 2 s. See raven-hub-code CLAUDE.md "Faster queue".
 - BUG FOUND: version.json was EMPTY from 2.33.0 to 2.35.0 (a Python one-liner opened it for writing before reading it), so
