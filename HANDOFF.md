@@ -34,6 +34,13 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/1/2026: faster queue (build 2.36.0, ClosingScores.gs v1.15; with Dojo v89 / Hub v118 in raven-hub-code)
+- Mat: make the whole line faster (join → Hub, Call/pass → student, board). Board LINE_EVERY 3 s (smoke "line count refreshes
+  within 4 s", break-tested at 6 s); boardLine_ cache 2 s. See raven-hub-code CLAUDE.md "Faster queue".
+- BUG FOUND: version.json was EMPTY from 2.33.0 to 2.35.0 (a Python one-liner opened it for writing before reading it), so
+  checkBuild's r.json() failed and open boards never self-reloaded; the ViewBoard probably stayed on 2.32.0 until a manual refresh.
+  Fixed (2.36.0) + smoke "version.json matches BUILD". Bump version.json by reading it first, then writing.
+
 ## 12/1/2026: pass-off line "not populating" (build 2.35.0, ClosingScores.gs v1.14)
 - Mat: students show in the Hub's line but not on the board. Checked: Pass-Off Line columns match boardLine_ (blank Status
   = waiting, per raven-hub-code src/PassoffLine.js); live a=line answered correctly from Mat's Mac board settings (11:27);
