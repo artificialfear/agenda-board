@@ -2,6 +2,11 @@
 
 
 
+## 2.35.0 — 2026-12-01 (Mat)
+- **Pass-off line keeps up.** The WAITING number now checks every 6 seconds (was 30). Students were often passed within a
+  minute of joining, so the board was missing them. With ClosingScores.gs v1.14 pasted in, it's within about 10 seconds of
+  the Hub; without it, within about 25 seconds.
+
 ## 2.34.0 — 2026-12-01 (Mat)
 - **Big pass-off line on the Band Ninja slides.** The top of the right column is now a PASS-OFF LINE card with huge numbers:
   how many are **WAITING** in the Dojo line (gold) and how many **PASSED TODAY**. The numbers pop a little when they change and

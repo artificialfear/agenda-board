@@ -34,6 +34,15 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/1/2026: pass-off line "not populating" (build 2.35.0, ClosingScores.gs v1.14)
+- Mat: students show in the Hub's line but not on the board. Checked: Pass-Off Line columns match boardLine_ (blank Status
+  = waiting, per raven-hub-code src/PassoffLine.js); live a=line answered correctly from Mat's Mac board settings (11:27);
+  boardLine_ run in Node on today's rows with blanks counts them. Today's rows: most students closed 10–60 s after joining.
+  Cause: board polled every 30 s + script cached 20 s → up to ~50 s behind, so short waits never showed.
+- Fix: board LINE_EVERY 6 s (test "line count refreshes within 8 s", break-tested). ClosingScores.gs v1.14: line cache 3 s
+  (Mat must paste + Manage deployments → edit → New version). Open: confirm on the ViewBoard next Ninja day; if it still
+  misses, check the viewboard's build (☰ menu) and the Network calls to a=line.
+
 ## 12/1/2026: big pass-off line card on the Ninja slides (build 2.34.0)
 - Mat: QR/progress much smaller, queue + passed much larger. Chose numbers only (no names; boardLine_ returns counts only)
   and removing the red Band Ninja picture.
