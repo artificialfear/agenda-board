@@ -1,5 +1,5 @@
 /**
- * ClosingScores.gs  v1.14  (Raven Band, 12/1/2026)
+ * ClosingScores.gs  v1.15  (Raven Band, 12/1/2026)
  *
  * Lets the agenda board (the ViewSonic page) put closing rehearsal scores (1-3)
  * into the CLOSING table on each block's Daily Rehearsal slide.
@@ -63,6 +63,7 @@
  *       the right test instead of "Playing test" (a 6th Block make-up on 11/18 did).
  *   - v1.14 (Mat 12/1): a=line remembers its answer 3 s instead of 20 s, so the board's big WAITING number keeps up with
  *       a line that moves fast. No new permissions.
+ *   - v1.15 (Mat 12/1): a=line remembers its answer 2 s (board 2.36.0 asks every 3 s). No new permissions.
  *
  * Lives in the same Apps Script project as the Daily Slides Code.gs (and NinjaGoals.gs).
  * Nothing in Code.gs needs to change. If saving says doGet is already defined, tell Claude.
@@ -469,7 +470,8 @@ function boardLine_(block, now) {
   var today = boardYmd_(now);
   // v1.14 (Mat 12/1): 3 s instead of 20 s: most students are passed within a minute of joining, so the board's line count
   // has to be close to live (the board asks every 6 s on Band Ninja slides). Passed-today still comes from the 60 s stats.
-  return boardCached_('boardLine:' + block + ':' + today, 3, function () {
+  // v1.15: 2 s (board 2.36.0 asks every 3 s).
+  return boardCached_('boardLine:' + block + ':' + today, 2, function () {
     var sh = SpreadsheetApp.openById(CLOSING.TRACKER_ID).getSheetByName('Pass-Off Line'), waiting = 0;
     if (sh && sh.getLastRow() > 1) {
       var n = Math.min(400, sh.getLastRow() - 1), first = sh.getLastRow() - n + 1;

@@ -2,6 +2,12 @@
 
 
 
+## 2.36.0 — 2026-12-01 (Mat)
+- **Faster pass-off line count:** the board checks every 3 seconds (was 6), and ClosingScores.gs v1.15 remembers its answer
+  2 seconds (was 3). Part of making the whole line faster (the Dojo and Hub sped up the same day).
+- **Fix: boards update themselves again.** Builds 2.33.0–2.35.0 went out with an empty version.json, so an open ViewBoard never
+  reloaded itself onto them (Club slide, big pass-off card, faster line). Fixed, plus a test that catches it.
+
 ## 2.35.0 — 2026-12-01 (Mat)
 - **Pass-off line keeps up.** The WAITING number now checks every 6 seconds (was 30). Students were often passed within a
   minute of joining, so the board was missing them. With ClosingScores.gs v1.14 pasted in, it's within about 10 seconds of
