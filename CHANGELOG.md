@@ -2,6 +2,18 @@
 
 
 
+## 2.33.0 — 2026-12-01 (Mat)
+- **Modern Band Club slide.** On every IF day (Tuesdays now, Thursdays after the semester switch) the board shows the new
+  "Club Time: Modern Band" slide during club time, 9:09–9:49, whether or not clubs meet that day. It's the last slide in the
+  Band_Ninja_Day deck, so you edit it in Google Slides like the Ninja slides (Today's Stations for Guitar, Bass Guitar, Drumset,
+  Keyboard; Club Expectations; No Clubs Today?). It comes up 3 minutes early, like the 1st/3rd/6th Block slides.
+- Same **PACK UP IN** countdown as the Band Ninja slides, red the last 2 minutes, then the pack-up screen at 9:43 ("be ready for
+  class change"). No closing scores, class jobs, pass-off line, rhythm, map, articulation or book on the Club slide.
+- **🎸 Club buttons:** Board Settings rows "Club link 1" and "Club link 2" (button name | Drive link) put buttons bottom-left on
+  the Club slide that open the file full screen. The files must be shared "Anyone with the link can view".
+- ☰ menu has a 🎸 Club button to force the Club slide. Settings has "Club time on IF days" (blank = off); the Board Settings
+  row "Club time" wins over it. The welcome screen says "Next up: Modern Band Club at 9:09 AM".
+
 ## 2.32.0 — 2026-12-01 (Mat)
 - **Pack-up countdown on Band Ninja slides.** "PACK UP IN 18:53" sits at the right end of the slide's header, counting down to
   pack-up time (the Pack-up alert setting, 6 minutes before class change). It turns red and pulses in the last 2 minutes, then

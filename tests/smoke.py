@@ -43,7 +43,11 @@ CASES = [
     ("regular 7th",                 "2026-11-06T14:10:00", "7th"),
     ("regular after school",        "2026-11-06T14:45:00", "welcome"),
     ("IF 1st",                      "2026-11-10T08:20:00", "1st"),
-    ("IF block (planning)",         "2026-11-10T09:30:00", "welcome"),
+    ("IF block (planning)",         "2026-11-10T08:45:00", "welcome"),
+    ("IF club time",                "2026-11-10T09:30:00", "Club"),
+    ("IF club lead-in",             "2026-11-10T09:07:00", "Club"),
+    ("IF club->3rd passing",        "2026-11-10T09:49:30", "3rd"),
+    ("regular at club time",        "2026-11-06T09:20:00", "welcome"),
     ("IF 3rd (regular would be 4th)", "2026-11-10T10:25:00", "3rd"),
     ("IF 7th",                      "2026-11-10T14:20:00", "7th"),
     ("weekend",                     "2026-11-07T10:00:00", "welcome"),
@@ -99,7 +103,7 @@ def main():
             if expected != "welcome":
                 src = page.get_attribute("#frame", "src") or ""
                 key = "ninjaBlocks" if label.startswith("IF") else "blocks"
-                sid = page.evaluate(f"window.__agendaBoard.settings().{key}['{expected}']")
+                sid = "club_mb" if expected == "Club" else page.evaluate(f"window.__agendaBoard.settings().{key}['{expected}']")
                 ok = ok and f"slide=id.{sid}" in src and "/embed?" in src
             print(("PASS" if ok else "FAIL"), f"{label:34s} expected={expected:8s} got={shown}")
             failures += 0 if ok else 1
@@ -256,6 +260,31 @@ def main():
         ok = (a["on"] and vis_a and a["text"] == "19:00" and not a["warn"] and b["on"] and b["warn"] and b["text"] == "1:30"
               and not c["on"] and not d["on"] and not e["on"])
         print(("PASS" if ok else "FAIL"), "Band Ninja pack-up countdown" + ("" if ok else f" {[a, b, c, d, e]}"))
+        failures += 0 if ok else 1
+        # 2.33.0: Club slide (Modern Band) 9:09–9:49 on IF days: Band Ninja deck, countdown, pack-up at 9:43, no line/jobs/scores
+        LINKS = "localStorage.setItem('agendaBoard.settings', JSON.stringify({clubLink1: 'Guitar Resources | https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz12345/view?usp=sharing'}))"
+        ctx, page = packctx("2026-11-10T09:30:00", LINKS)
+        N = lambda: page.evaluate("window.__ninjaCd()")
+        sh = page.evaluate("window.__board.shown()")
+        a = N(); src = page.get_attribute("#frame", "src") or ""
+        b1 = page.is_visible("#btnClub1"); lab = page.inner_text("#btnClub1"); b2 = page.is_visible("#btnClub2")
+        book = page.is_visible("#btnBook"); mp = page.is_visible("#btnMap"); sj = page.evaluate("document.getElementById('slideJobs').classList.contains('on')")
+        page.click("#btnClub1"); page.wait_for_timeout(200)
+        fsrc = page.get_attribute("#bookFrame", "src") or ""; opened = page.is_visible("#book")
+        page.click("#bookClose")
+        if shots_dir: page.screenshot(path=str(shots_dir / "club.png"))
+        page.clock.fast_forward("13:20"); p1 = page.evaluate("window.__agendaBoard.pack()"); step4 = page.inner_text("#packStep4"); c = N()
+        page.clock.fast_forward("06:40"); after = page.evaluate("window.__agendaBoard.shown()")
+        ctx.close()
+        ok = (sh["key"] is None and sh["club"] and NINJA in src and "slide=id.club_mb" in src and a["on"] and a["text"] == "13:00"
+              and b1 and lab == "🎸 Guitar Resources" and not b2 and not book and not mp and not sj
+              and opened and fsrc == "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz12345/preview"
+              and p1["open"] and step4 == "Have a seat and be ready for class change" and not c["on"] and after == "3rd")
+        print(("PASS" if ok else "FAIL"), "Club slide: deck, countdown, links, pack-up" + ("" if ok else f" {[sh, a, src[-60:], b1, lab, b2, book, mp, sj, opened, fsrc, p1, step4, c, after]}"))
+        failures += 0 if ok else 1
+        ctx, page = packctx("2026-11-10T09:30:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({club: ''}))")
+        ok = page.evaluate("window.__agendaBoard.shown()") == "welcome"; ctx.close()
+        print(("PASS" if ok else "FAIL"), "Club slide off (club time blank)")
         failures += 0 if ok else 1
         ctx, page = packctx("2026-11-06T08:31:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({packMinutes: 0}))")
         p0 = page.evaluate("window.__agendaBoard.pack()")

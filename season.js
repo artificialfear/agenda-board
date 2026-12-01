@@ -194,10 +194,10 @@
     if (!bandEl) return;
     p = p || pick(B.now(), B.settings());
     var sh = B.shown(), d = B.now(), st = B.state();
-    var sched = (B.settings().schedules || {})[st.type] || [];
+    var sched = st.sched || (B.settings().schedules || {})[st.type] || [];   // 2.33.0: includes Club time
     var on = p.slideFx && !reducedMotion() && !!BAND[p.theme] && document.body.classList.contains("on-agenda") &&
-             beforeBell(d, sh.key, sched);
-    var key = on ? p.theme + "|" + sh.key + "|" + sh.ninja : "";
+             beforeBell(d, sh.slideKey || sh.key, sched);
+    var key = on ? p.theme + "|" + (sh.slideKey || sh.key) + "|" + sh.ninja : "";
     if (on) bandPlace(sh.ninja);
     if (key === bandKey) return;
     bandKey = key;
