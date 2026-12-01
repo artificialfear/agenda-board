@@ -34,6 +34,18 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/1/2026: Band Ninja pack-up countdown (build 2.32.0)
+- Mat chose: big countdown at the header's right end + pass-off line pill moved under it; red + pulse the last 2 minutes.
+- #ninjaCd / ninjaCdTick() (every 1 s, after packCheck): shown when shownNinja && a block is on screen && packMinutes > 0 && the
+  on-screen block (shownKey) is in its schedule window today (from start − leadMinutes − 1 to end). Counts to end − packMinutes;
+  hides at 0 (pack-up screen/pill takes over). Manual block override outside its time = hidden. NC_WARN = 2 min → .warn.
+- Placement like linePlace (letterboxed 16:9): top 5.8% of slide height (translateY −50%), right 3%, font 7% sh. Title
+  "Nth Grade Band Ninja Day" (36 pt) ends ≈53% of width, countdown ≈77–97%.
+- #linePill now centered on the gold line (932688/6858000 = 13.6%, translateY −50%), font 2.2% sh (was 3% top, 2.6%). It
+  overlaps the right QR panel's top edge by ~0.5% (looks like a tab on the line).
+- Test: smoke.py "Band Ninja pack-up countdown" (window.__ninjaCd()). Screenshot check used the real p3 slide exported as PDF.
+- Open: not seen on the ViewBoard yet (check size/legibility from the back of the room).
+
 ## 11/20/2026 morning: Articulation / Dynamics of the day (build 2.31.0 + trainer 2.3.0)
 - Mat chose: a board button + full-screen overlay (slides untouched); articulation and dynamics alternate by school day; difficulty
   by class; one example per class level per day. When asked about pitch on a shared staff, he chose single pitch for every class

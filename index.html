@@ -79,6 +79,19 @@
     white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   #linePill.show { display: block; }
   #linePill em { font-style: normal; color: #c9a227; }
+  /* 2.32.0 (Mat 12/1): Band Ninja slides — "PACK UP IN m:ss" at the right end of the header band; red + pulse the last 2 minutes.
+     Placed over the letterboxed 16:9 slide by ninjaCdPlace(); the pass-off line pill sits on the gold line under it. */
+  #ninjaCd { position: fixed; z-index: 22; display: none; pointer-events: none; align-items: baseline; gap: .35em;
+    font-family: "Oswald", "Arial Narrow", Arial, sans-serif; font-weight: 600; color: #c9a227; white-space: nowrap;
+    text-shadow: 0 2px 8px rgba(0,0,0,.45); transform: translateY(-50%); }
+  #ninjaCd.show { display: flex; }
+  #ninjaCd .nc-lab { font-size: .38em; letter-spacing: .12em; color: #e6e9f0; }
+  #ninjaCd .nc-t { font-variant-numeric: tabular-nums; letter-spacing: .01em; }
+  #ninjaCd.warn { color: #ff5a5f; }
+  #ninjaCd.warn .nc-lab { color: #ffb3b5; }
+  #ninjaCd.warn .nc-t { animation: ncPulse 1s ease-in-out infinite; }
+  @keyframes ncPulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+  @media (prefers-reduced-motion: reduce) { #ninjaCd.warn .nc-t { animation: none; } }
   #welcome .warns { position: absolute; top: 0; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column;
     gap: 6px; align-items: center; padding-top: 10px; z-index: 3; }
   #welcome .warn { background: #3a2f10; color: #ffd76a; border: 1px solid #c9a227; border-radius: 999px; padding: 8px 16px;
@@ -691,6 +704,7 @@
 <div id="packPill" title="Show the pack-up steps"></div>
 <div id="slideJobs" aria-live="polite"></div>
 <div id="linePill" aria-live="polite"></div>
+<div id="ninjaCd" aria-hidden="true"><span class="nc-lab">PACK UP IN</span><span class="nc-t" id="ninjaCdT"></span></div>
 <div id="testBar" role="status"><span id="testText"></span><button id="testExit">End test</button></div>
 
 <!-- Bottom-left: Timer · Closing · Rhythm · manual-override badge -->
@@ -960,7 +974,7 @@
   </div>
 </div>
 
-<script src="rhythmtime.js?v=2.31.1"></script>
+<script src="rhythmtime.js?v=2.32.0"></script>
 <script>
 (function () {
   "use strict";
@@ -1693,7 +1707,7 @@
   // 🎲 stay in two-part rhythms until 👥 is switched off (or ↩ Today's rhythm). Like 🎲, the slide is never changed.
   var duoBook = null;
   function duoBookGet() {
-    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.31.1").then(function (r) {
+    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.32.0").then(function (r) {
       if (!r.ok) throw new Error("two-part file missing"); return r.json();
     }).catch(function (e) { duoBook = null; throw e; });
     return duoBook;
@@ -2215,9 +2229,11 @@
   }
   function linePlace() {
     var W = window.innerWidth, H = window.innerHeight, sh = Math.min(H, W * 9 / 16), sw = sh * 16 / 9;
-    linePill.style.top = Math.round((H - sh) / 2 + sh * 0.03) + "px";
+    // 2.32.0: centered on the gold line (13.6% down) so the pack-up countdown has the header's right end
+    linePill.style.top = Math.round((H - sh) / 2 + sh * (932688 / 6858000)) + "px";
+    linePill.style.transform = "translateY(-50%)";
     linePill.style.right = Math.round((W - sw) / 2 + sw * 0.03) + "px";
-    linePill.style.fontSize = Math.round(sh * 0.026) + "px";
+    linePill.style.fontSize = Math.round(sh * 0.022) + "px";
   }
   function paintLine(j) {
     var w = j.waiting || 0, p = j.passedToday || 0;
@@ -3005,6 +3021,40 @@
   setInterval(packCheck, 1000);
   packCheck();
 
+  // ===================== BAND NINJA SLIDES: COUNTDOWN TO PACK-UP (2.32.0, Mat 12/1) =====================
+  // "PACK UP IN m:ss" at the right end of the Band Ninja slide's header, counting to packMinutes before the block ends
+  // (when the pack-up screen comes up). Red with a pulse in the last 2 minutes. Hidden on agenda slides, the welcome
+  // screen, when "Pack-up alert" is 0, and once pack-up starts (the pack-up screen/pill takes over the countdown).
+  var ncEl = document.getElementById("ninjaCd"), ncT = document.getElementById("ninjaCdT");
+  var NC_WARN = 2 * 60000, ncState = { on: false, left: 0, warn: false };
+  function ninjaCdPlace() {
+    var W = window.innerWidth, H = window.innerHeight, sh = Math.min(H, W * 9 / 16), sw = sh * 16 / 9;
+    ncEl.style.top = Math.round((H - sh) / 2 + sh * 0.058) + "px";          // middle of the header band, above the line pill
+    ncEl.style.right = Math.round((W - sw) / 2 + sw * 0.03) + "px";
+    ncEl.style.fontSize = Math.round(sh * 0.07) + "px";
+  }
+  function ninjaCdTick() {
+    var d = now(), on = false, left = 0, packMs = (+settings.packMinutes || 0) * 60000;
+    if (shownNinja && shownKey && shownKey !== "welcome" && packMs > 0 && dayType(d) !== "weekend") {
+      var lead = Math.max(0, +settings.leadMinutes || 0), t = nowMins(d);
+      (settings.schedules[dayType(d)] || []).forEach(function (b) {
+        if (on || b[0] !== shownKey || t >= mins(b[2]) || t < mins(b[1]) - lead - 1) return;
+        var packAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, mins(b[2])).getTime() - packMs;
+        left = packAt - d.getTime();
+        on = left > 0;
+      });
+    }
+    var warn = on && left <= NC_WARN;
+    ncState = { on: on, left: on ? left : 0, warn: warn, text: on ? bellText(left) : "" };
+    if (on) { ncT.textContent = ncState.text; ninjaCdPlace(); }
+    ncEl.classList.toggle("show", on);
+    ncEl.classList.toggle("warn", warn);
+  }
+  window.addEventListener("resize", ninjaCdPlace);
+  window.__ninjaCd = function () { ninjaCdTick(); return ncState; };   // tests
+  setInterval(ninjaCdTick, 1000);
+  ninjaCdTick();
+
   // ---------- Test end of class (menu) ----------
   var testBar = document.getElementById("testBar"), testText = document.getElementById("testText");
   function testStartUrl() {
@@ -3086,7 +3136,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.31.1";
+  var BUILD = "2.32.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3115,10 +3165,10 @@
     chime: function (kind) { if (kind === "end") scoreChime(); else packChime(); } };
 })();
 </script>
-<script src="ptnet.js?v=2.31.1"></script>
-<script src="ptest.js?v=2.31.1"></script>
-<script src="lunch.js?v=2.31.1"></script>
-<script src="rtap.js?v=2.31.1"></script>
-<script src="season.js?v=2.31.1"></script>
+<script src="ptnet.js?v=2.32.0"></script>
+<script src="ptest.js?v=2.32.0"></script>
+<script src="lunch.js?v=2.32.0"></script>
+<script src="rtap.js?v=2.32.0"></script>
+<script src="season.js?v=2.32.0"></script>
 </body>
 </html>

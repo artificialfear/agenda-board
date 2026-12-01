@@ -2,6 +2,13 @@
 
 
 
+## 2.32.0 — 2026-12-01 (Mat)
+- **Pack-up countdown on Band Ninja slides.** "PACK UP IN 18:53" sits at the right end of the slide's header, counting down to
+  pack-up time (the Pack-up alert setting, 6 minutes before class change). It turns red and pulses in the last 2 minutes, then
+  goes away when the pack-up screen comes up. Only on Band Ninja slides (IF days, or when the menu turns Band Ninja Day on);
+  never on regular agenda slides or the welcome screen. Pack-up alert = 0 turns it off too.
+- The 🥋 Pass-off line pill moved down to sit on the gold line, under the countdown, and is a little smaller.
+
 ## 2.31.1 — 2026-11-20
 - 🎵/🔊 Articulation / Dynamics of the day uses the board's **🔈 Speaker delay** (the same setting as Rhythm of the Day). The trainer's cursor and highlighted notes wait for the sound, so students playing along see the cursor where the music actually is.
 
