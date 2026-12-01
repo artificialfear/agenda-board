@@ -280,6 +280,26 @@ def main():
         ok = ln == "3 WAITING 12 PASSED TODAY" and box and box["x"] > 1600 * 0.66 and box["y"] > 900 * 0.27 and lc == "" and lr == ""
         print(("PASS" if ok else "FAIL"), "pass-off line card (Ninja only)" + ("" if ok else f" {[ln, box, lc, lr]}"))
         failures += 0 if ok else 1
+        # 2.35.0: the line count follows a fast line (asks every 6 s)
+        cnt = {"n": 0}
+        def line_body(r):
+            if "a=line" in r.request.url:
+                cnt["n"] += 1
+                w = 0 if cnt["n"] == 1 else 2
+                r.fulfill(status=200, content_type="application/json", body='{"ok":true,"block":"1st","waiting":%d,"passedToday":4}' % w)
+            else:
+                r.fulfill(status=200, content_type="application/json", body='{"ok":true}')
+        c = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
+        c.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
+        c.route("https://script.google.com/**", line_body)
+        c.add_init_script("localStorage.setItem('agendaBoard.settings', JSON.stringify({closingUrl: 'https://script.google.com/macros/s/x/exec'}))")
+        page = c.new_page(); page.clock.install(time="2026-11-10T08:00:00"); page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(300)
+        page.clock.fast_forward("00:03"); page.wait_for_timeout(300); l1 = page.evaluate("window.__agendaBoard.stats().line")
+        page.clock.fast_forward("00:08"); page.wait_for_timeout(300); l2 = page.evaluate("window.__agendaBoard.stats().line")
+        c.close()
+        ok = l1 == "0 WAITING 4 PASSED TODAY" and l2 == "2 WAITING 4 PASSED TODAY"
+        print(("PASS" if ok else "FAIL"), "line count refreshes within 8 s" + ("" if ok else f" {[l1, l2]}"))
+        failures += 0 if ok else 1
         # 2.33.0: Club slide (Modern Band) 9:09–9:49 on IF days: Band Ninja deck, countdown, pack-up at 9:43, no line/jobs/scores
         LINKS = "localStorage.setItem('agendaBoard.settings', JSON.stringify({clubLink1: 'Guitar Resources | https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz12345/view?usp=sharing'}))"
         ctx, page = packctx("2026-11-10T09:30:00", LINKS)
