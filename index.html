@@ -74,11 +74,17 @@
   #welcome .stats .st b { display: block; font: 600 2.2vh "Oswald", sans-serif; color: #c9a227; letter-spacing: .06em; }
   #welcome .stats .st span { display: block; font: 600 6.4vh/1.1 "Oswald", sans-serif; color: #fff; font-variant-numeric: tabular-nums; }
   #welcome .stats .st small { display: block; font-size: 1.6vh; color: #c9d0de; }
-  #linePill { position: fixed; z-index: 22; display: none; background: #1f2a44; color: #fff; border: 2px solid #c9a227;
-    border-radius: 999px; padding: .55em 1.1em; font: 600 22px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .03em;
-    white-space: nowrap; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-  #linePill.show { display: block; }
-  #linePill em { font-style: normal; color: #c9a227; }
+  /* 2.34.0 (Mat 12/1): the pass-off line is now big numbers inside the slide's PASS-OFF LINE card (right column, under its
+     heading). Placed over the letterboxed 16:9 slide by linePlace(); font-size = the number height. */
+  #linePill { position: fixed; z-index: 22; display: none; pointer-events: none; grid-template-columns: 1fr 1fr;
+    align-content: center; text-align: center; font-family: "Oswald", "Arial Narrow", Arial, sans-serif; font-weight: 600; color: #fff; }
+  #linePill.show { display: grid; }
+  #linePill .lc-n { font-size: 1em; line-height: 1; font-variant-numeric: tabular-nums; }
+  #linePill .lc-w .lc-n { color: #c9a227; }
+  #linePill .lc-l { margin-top: .12em; font-size: .16em; letter-spacing: .1em; color: #c9d0de; }
+  #linePill .lc-n.bump { animation: lcBump .6s ease-out; }
+  @keyframes lcBump { 0% { transform: scale(1.25); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { #linePill .lc-n.bump { animation: none; } }
   /* 2.32.0 (Mat 12/1): Band Ninja slides — "PACK UP IN m:ss" at the right end of the header band; red + pulse the last 2 minutes.
      Placed over the letterboxed 16:9 slide by ninjaCdPlace(); the pass-off line pill sits on the gold line under it. */
   #ninjaCd { position: fixed; z-index: 22; display: none; pointer-events: none; align-items: baseline; gap: .35em;
@@ -986,7 +992,7 @@
   </div>
 </div>
 
-<script src="rhythmtime.js?v=2.33.0"></script>
+<script src="rhythmtime.js?v=2.34.0"></script>
 <script>
 (function () {
   "use strict";
@@ -1751,7 +1757,7 @@
   // 🎲 stay in two-part rhythms until 👥 is switched off (or ↩ Today's rhythm). Like 🎲, the slide is never changed.
   var duoBook = null;
   function duoBookGet() {
-    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.33.0").then(function (r) {
+    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.34.0").then(function (r) {
       if (!r.ok) throw new Error("two-part file missing"); return r.json();
     }).catch(function (e) { duoBook = null; throw e; });
     return duoBook;
@@ -2295,15 +2301,23 @@
   }
   function linePlace() {
     var W = window.innerWidth, H = window.innerHeight, sh = Math.min(H, W * 9 / 16), sw = sh * 16 / 9;
-    // 2.32.0: centered on the gold line (13.6% down) so the pack-up countdown has the header's right end
-    linePill.style.top = Math.round((H - sh) / 2 + sh * (932688 / 6858000)) + "px";
-    linePill.style.transform = "translateY(-50%)";
-    linePill.style.right = Math.round((W - sw) / 2 + sw * 0.03) + "px";
-    linePill.style.fontSize = Math.round(sh * 0.022) + "px";
+    // 2.34.0: inside the slide's PASS-OFF LINE card (x 67.5–97%, y 16.7–68%), below its heading
+    linePill.style.left = Math.round((W - sw) / 2 + sw * 0.675) + "px";
+    linePill.style.width = Math.round(sw * 0.295) + "px";
+    linePill.style.top = Math.round((H - sh) / 2 + sh * 0.285) + "px";
+    linePill.style.height = Math.round(sh * 0.37) + "px";
+    linePill.style.fontSize = Math.round(sh * 0.2) + "px";
   }
+  var lineLast = null;
   function paintLine(j) {
     var w = j.waiting || 0, p = j.passedToday || 0;
-    linePill.innerHTML = "🥋 Pass-off line: <em>" + (w ? w + " waiting" : "nobody waiting") + "</em> · ✓ " + p + " passed today";
+    linePill.innerHTML = '<div class="lc-w"><div class="lc-n">' + w + '</div><div class="lc-l">WAITING</div></div>' +
+      '<div class="lc-p"><div class="lc-n">' + p + '</div><div class="lc-l">PASSED TODAY</div></div>';
+    if (lineLast && lineLast.blk === shownKey) {                       // a little bump when a number changes
+      if (lineLast.w !== w) linePill.querySelector(".lc-w .lc-n").classList.add("bump");
+      if (lineLast.p !== p) linePill.querySelector(".lc-p .lc-n").classList.add("bump");
+    }
+    lineLast = { blk: shownKey, w: w, p: p };
     linePill.classList.add("show"); linePlace();
   }
   function lineTick() {
@@ -3197,14 +3211,14 @@
       big: scoresEl.classList.contains("big"), change: sChangeEl.textContent,
       msg: sMsg.textContent, data: sc.data[sc.block] || null, queue: sc.queue.length }; },
     stats: function () { return { shown: welcomeEl.classList.contains("has-stats"), text: statsEl.innerText,
-      line: linePill.classList.contains("show") ? linePill.innerText : "" }; },
+      line: linePill.classList.contains("show") ? linePill.innerText.replace(/\s+/g, " ").trim() : "" }; },
     pack: function () { return { open: packEl.classList.contains("open"), flash: packEl.classList.contains("flash"),
       pill: packPill.classList.contains("show") ? packPill.textContent : "" }; },
     timer: function () { return { state: timer.state, text: tTime.textContent, open: timerEl.classList.contains("open") }; } };
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.33.0";
+  var BUILD = "2.34.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3235,10 +3249,10 @@
     chime: function (kind) { if (kind === "end") scoreChime(); else packChime(); } };
 })();
 </script>
-<script src="ptnet.js?v=2.33.0"></script>
-<script src="ptest.js?v=2.33.0"></script>
-<script src="lunch.js?v=2.33.0"></script>
-<script src="rtap.js?v=2.33.0"></script>
-<script src="season.js?v=2.33.0"></script>
+<script src="ptnet.js?v=2.34.0"></script>
+<script src="ptest.js?v=2.34.0"></script>
+<script src="lunch.js?v=2.34.0"></script>
+<script src="rtap.js?v=2.34.0"></script>
+<script src="season.js?v=2.34.0"></script>
 </body>
 </html>
