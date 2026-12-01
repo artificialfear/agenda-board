@@ -229,6 +229,12 @@
     padding: 10px 18px; cursor: pointer; font: 600 20px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em;
     box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   #book { position: fixed; inset: 0; z-index: 34; display: none; background: #1f2a44; }
+  /* 2.33.0: Club slide — the 📖 Book button gives way to the club's resource buttons (Board Settings "Club link 1/2") */
+  body.on-club #btnBook, body.on-club #btnMap { display: none; }
+  .btnClub { display: none; background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; border-radius: 999px;
+    padding: 10px 18px; cursor: pointer; font: 600 20px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); white-space: nowrap; }
+  body.on-club .btnClub.has { display: block; }
   #book.open { display: block; }
   #book iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: #1f2a44; }
   #book .b-load { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #c9d0de;
@@ -714,6 +720,8 @@
   <button id="btnJobs" aria-label="Class jobs check">🥁 Jobs</button>
   <button id="btnRhythm" aria-label="Show the rhythm of the day big">♪ Rhythm</button>
   <button id="btnBook" aria-label="Show the method book">📖 Book</button>
+  <button id="btnClub1" class="btnClub"></button>
+  <button id="btnClub2" class="btnClub"></button>
   <button id="btnMap" aria-label="Open the world map">🌍 Map</button>
   <button id="btnArtic" aria-label="Articulation or dynamics of the day">🎵 Articulation</button>
   <div id="overrideBadge" title="Tap to return to automatic"></div>
@@ -953,6 +961,10 @@
     <input id="sPack" type="number" min="0" max="20">
     <div class="hint">Chime + full-screen "Pack up time!" this many minutes before class change. 0 = off.</div>
 
+    <label class="f" for="sClub">Club time on IF days</label>
+    <input id="sClub" placeholder="09:09-09:49">
+    <div class="hint">Shows the Modern Band Club slide (with the pack-up countdown) during this time on every IF day. Blank = off. The Board Settings row "Club time" wins over this.</div>
+
     <label class="f" for="sNinjaEmbed">Band Ninja Day deck link</label>
     <input id="sNinjaEmbed" placeholder="https://docs.google.com/presentation/d/…/pub or …/embed">
     <label class="f" for="sNinjaOnIf">Band Ninja Day</label>
@@ -974,7 +986,7 @@
   </div>
 </div>
 
-<script src="rhythmtime.js?v=2.32.0"></script>
+<script src="rhythmtime.js?v=2.33.0"></script>
 <script>
 (function () {
   "use strict";
@@ -1004,6 +1016,10 @@
       "Attitude | Positive all class, no disruptions | Mostly positive, a few disruptions | Negative attitude or many disruptions",      // pack-up alert this many minutes before each block ends (0 = off)
     ninjaEmbedUrl: "https://docs.google.com/presentation/d/" + NINJA_DECK_ID + "/embed",
     ninjaOnIf: true,     // Band Ninja Day slides every IF day
+    club: "09:09-09:49", // 2.33.0: Club slide (Modern Band) during IF/club time on every IF day; blank = off
+    clubSlide: "club_mb", // its slide in the Band Ninja Day deck
+    clubLink1: "",       // "Label | Drive link" → a button on the Club slide (Board Settings "Club link 1")
+    clubLink2: "",
     ninjaBlocks: { "1st": "p3", "3rd": "p2", "4th": "p2", "6th": "p1", "7th": "p1" },
     blocks: {
       "1st": "h6417f591313bdade_2_0",
@@ -1094,13 +1110,29 @@
     return !!settings.ninjaOnIf && dayType(d) === "if";
   }
 
+  // 2.33.0: Club time (Modern Band) is its own "block" on IF days, between 1st and 3rd.
+  var CLUB = "Club";
+  function clubTimes() {
+    var m = String(settings.club || "").match(/(\d{1,2}):(\d{2})\s*[-–]\s*(\d{1,2}):(\d{2})/);
+    if (!m) return null;
+    var p = function (h, mm) { return String(+h).padStart(2, "0") + ":" + mm; };
+    return [CLUB, p(m[1], m[2]), p(m[3], m[4])];
+  }
+  // The day's schedule the board shows: the class blocks, plus Club time on IF days (in time order).
+  function daySched(type) {
+    var list = (settings.schedules[type] || []).slice(), c = type === "if" ? clubTimes() : null;
+    if (c) { list.push(c); list.sort(function (a, b) { return mins(a[1]) - mins(b[1]); }); }
+    return list;
+  }
+  function blockLabel(b) { return b === CLUB ? "Modern Band Club" : b + " Block"; }
+
   // Which block (if any) should be on screen right now, plus when that decision next changes.
   function scheduleState(d) {
     var type = dayType(d);
     var t = nowMins(d);
     var lead = Math.max(0, +settings.leadMinutes || 0);
     if (type === "weekend") return { type: type, block: null, next: null, boundary: null };
-    var sched = settings.schedules[type] || [];
+    var sched = daySched(type);
     var block = null, next = null, boundary = null, prevEnd = -1;
     for (var i = 0; i < sched.length; i++) {
       // The early lead-in never starts before the previous block has ended.
@@ -1141,8 +1173,9 @@
     return u;
   }
   function slideUrl(blockName, ninja) {
+    if (blockName === CLUB) ninja = true;                            // 2.33.0: the Club slide lives in the Band Ninja Day deck
     var map = ninja ? (settings.ninjaBlocks || DEFAULTS.ninjaBlocks) : settings.blocks;
-    var id = map[blockName];
+    var id = blockName === CLUB ? (settings.clubSlide || DEFAULTS.clubSlide) : map[blockName];
     var q = "start=false&loop=false&delayms=3600000&rm=minimal&_=" + Date.now();
     if (id) q += "&slide=id." + encodeURIComponent(id);
     return embedBase(ninja) + "?" + q;
@@ -1154,7 +1187,8 @@
   var frame = document.getElementById("frame");
   var badge = document.getElementById("overrideBadge");
   var shownKey = null;      // what is on screen ("welcome" or a block name)
-  var shownNinja = false;   // whether the block on screen is its Band Ninja slide
+  var shownNinja = false;   // whether the block on screen is its Band Ninja slide (also true for the Club slide: same deck, no agenda extras)
+  var shownClub = false;    // 2.33.0: the Club (Modern Band) slide is on screen
   var lastLoad = 0;
 
   // No-flash reloads: a fresh copy of the slide loads invisibly behind the one on screen and
@@ -1199,8 +1233,10 @@
       }
     }
     shownKey = target;
-    shownNinja = target !== "welcome" && ninja;
+    shownClub = target === CLUB;
+    shownNinja = target !== "welcome" && (ninja || shownClub);
     document.body.classList.toggle("on-agenda", target !== "welcome");
+    document.body.classList.toggle("on-club", shownClub);
     if (window.scoresSync) window.scoresSync();
     if (window.rhythmSync) window.rhythmSync();
     if (window.bookSync) window.bookSync();
@@ -1224,7 +1260,7 @@
       badge.style.display = "none";
       target = st.block ? st.block[0] : "welcome";
     }
-    show(target, force, isNinja(d));
+    show(target, force, isNinja(d) || target === CLUB);
     paintWelcome(d, st);
   }
 
@@ -1238,7 +1274,7 @@
       (isNinja(d) ? "  ·  Band Ninja Day" : st.type === "if" ? "  ·  IF Day" : "");
     var nextEl = document.getElementById("next");
     if (st.type === "weekend") nextEl.textContent = "";
-    else if (st.next) nextEl.textContent = "Next up: " + st.next[0] + " Block at " + fmt12(st.next[1]);
+    else if (st.next) nextEl.textContent = "Next up: " + blockLabel(st.next[0]) + " at " + fmt12(st.next[1]);
     else nextEl.textContent = "";
   }
 
@@ -1257,6 +1293,12 @@
       btn.onclick = function () { setOverride(b); closeAll(); };
       wrap.appendChild(btn);
     });
+    if (clubTimes()) {                                                 // 2.33.0
+      var cb = document.createElement("button");
+      cb.className = "big"; cb.textContent = "🎸 Club";
+      cb.onclick = function () { setOverride(CLUB); closeAll(); };
+      wrap.appendChild(cb);
+    }
     paintToggles();
   }
   function paintToggles() {
@@ -1319,6 +1361,7 @@
   function fillSettings() {
     document.getElementById("sEmbed").value = settings.embedUrl;
     document.getElementById("sNinjaEmbed").value = settings.ninjaEmbedUrl;
+    document.getElementById("sClub").value = settings.club || "";
     document.getElementById("sNinjaOnIf").value = settings.ninjaOnIf ? "1" : "0";
     document.getElementById("sIfDay").value = String(settings.ifDay);
     document.getElementById("sIfDay2").value = String(settings.ifDayLater);
@@ -1351,6 +1394,7 @@
     }
     settings.embedUrl = document.getElementById("sEmbed").value.trim() || DEFAULTS.embedUrl;
     settings.ninjaEmbedUrl = document.getElementById("sNinjaEmbed").value.trim() || DEFAULTS.ninjaEmbedUrl;
+    settings.club = document.getElementById("sClub").value.trim();
     settings.ninjaOnIf = document.getElementById("sNinjaOnIf").value === "1";
     settings.ninjaBlocks = parsed.ninjaBlocks || DEFAULTS.ninjaBlocks;
     settings.ifDay = +document.getElementById("sIfDay").value;
@@ -1707,7 +1751,7 @@
   // 🎲 stay in two-part rhythms until 👥 is switched off (or ↩ Today's rhythm). Like 🎲, the slide is never changed.
   var duoBook = null;
   function duoBookGet() {
-    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.32.0").then(function (r) {
+    if (!duoBook) duoBook = fetch("rhythm-duos.json?v=2.33.0").then(function (r) {
       if (!r.ok) throw new Error("two-part file missing"); return r.json();
     }).catch(function (e) { duoBook = null; throw e; });
     return duoBook;
@@ -2092,7 +2136,7 @@
   }
   function bookOpen() {
     var url = bookPreviewUrl(settings.bookUrl); if (!url) return;
-    if (bookFrame.getAttribute("src") !== url) { bookLoad.style.display = "flex"; bookFrame.src = url; }   // keeps the page you were on
+    if (bookFrame.getAttribute("src") !== url) { bookLoad.textContent = "Loading the book…"; bookLoad.style.display = "flex"; bookFrame.src = url; }   // keeps the page you were on
     bookFor = shownKey;
     bookEl.classList.add("open");
   }
@@ -2100,6 +2144,28 @@
   bookFrame.addEventListener("load", function () { bookLoad.style.display = "none"; });
   document.getElementById("btnBook").onclick = bookOpen;
   document.getElementById("bookClose").onclick = bookClose;
+  // 2.33.0: Club slide resource buttons open their Drive file in the same viewer (PDF, PowerPoint, Doc…).
+  // The board can't sign in to Google, so each file must be shared "Anyone with the link".
+  function clubLink(n) {
+    var raw = String(settings["clubLink" + n] || ""), i = raw.indexOf("|");
+    var label = (i >= 0 ? raw.slice(0, i) : "").trim(), link = (i >= 0 ? raw.slice(i + 1) : raw).trim();
+    var url = bookPreviewUrl(link);
+    if (!url && /docs\.google\.com\/presentation\/d\//.test(link)) url = link.replace(/\/(edit|present|preview|pub|embed).*$/, "") + "/embed";
+    return url ? { label: label || ("Club resource " + n), url: url } : null;
+  }
+  function clubOpen(n) {
+    var c = clubLink(n); if (!c) return;
+    if (bookFrame.getAttribute("src") !== c.url) { bookLoad.textContent = "Loading…"; bookLoad.style.display = "flex"; bookFrame.src = c.url; }
+    bookFor = shownKey; bookEl.classList.add("open");
+  }
+  [1, 2].forEach(function (n) { document.getElementById("btnClub" + n).onclick = function () { clubOpen(n); }; });
+  window.clubSync = function () {
+    [1, 2].forEach(function (n) {
+      var c = clubLink(n), b = document.getElementById("btnClub" + n);
+      b.classList.toggle("has", !!c); b.textContent = c ? "🎸 " + c.label : "";
+    });
+  };
+  window.clubSync();
   window.bookSync = function () {
     document.body.classList.toggle("has-book", !!bookPreviewUrl(settings.bookUrl));
     if (bookEl.classList.contains("open") && bookFor !== shownKey) bookClose();   // class change
@@ -2241,7 +2307,7 @@
     linePill.classList.add("show"); linePlace();
   }
   function lineTick() {
-    var on = !!settings.closingUrl && shownNinja && shownKey && shownKey !== "welcome";
+    var on = !!settings.closingUrl && shownNinja && !shownClub && shownKey && shownKey !== "welcome";
     if (!on) { linePill.classList.remove("show"); lineFor = null; return; }
     if (lineFor !== shownKey || Date.now() - lineAt > 30000) {
       lineFor = shownKey; lineAt = Date.now();
@@ -2266,7 +2332,9 @@
     "say job names": "jobsSay",                                     // 2.23.0: "No" = chime + pulse, no voice; 2.24.0: "Built-in" = skip the AI voice
     // 2.29.0 (season.js): welcome screen look. Blank/missing = Auto, no concerts, animation On
     "seasonal theme": "season", "concert dates": "concerts", "welcome animation": "welcomeFx",
-    "slide animation": "slideFx" };                                 // 2.30.0: season effects in the slide header before the bell
+    "slide animation": "slideFx",
+    // 2.33.0: Club slide. "Club time" = 9:09-9:49 (blank row = keep the board's own); links = "Label | Drive link"
+    "club time": "club", "club link 1": "clubLink1", "club link 2": "clubLink2" };                                 // 2.30.0: season effects in the slide header before the bell
   function remoteConfig() {
     if (!settings.closingUrl) return;
     scoresCall({ a: "config" }).then(function (j) {
@@ -2278,10 +2346,10 @@
       // 2.19.0: the script leaves out blank rows, so a percussion list that's gone (or emptied) means "no check" for that block
       var have = {}; Object.keys(cfg).forEach(function (n) { have[REMOTE_SETTINGS[String(n).toLowerCase().trim()]] = true; });
       ["perc1st", "perc3rd", "perc4th", "perc6th", "perc7th", "stage1st", "stage3rd", "stage4th", "stage6th", "stage7th",
-       "season", "concerts", "welcomeFx", "slideFx"].forEach(function (k) {
+       "season", "concerts", "welcomeFx", "slideFx", "clubLink1", "clubLink2"].forEach(function (k) {
         if (!have[k] && settings[k]) { settings[k] = ""; changed = true; }
       });
-      if (changed) { save(STORE_KEY, settings); if (window.bookSync) window.bookSync(); if (window.slideJobsSync) window.slideJobsSync(); if (window.seasonSync) window.seasonSync(); }
+      if (changed) { save(STORE_KEY, settings); if (window.bookSync) window.bookSync(); if (window.clubSync) window.clubSync(); if (window.slideJobsSync) window.slideJobsSync(); if (window.seasonSync) window.seasonSync(); }
       health.scriptFails = 0; refreshWarns();
     }).catch(function (e) {
       // An older script answers "Unknown block" (it's reachable); anything else counts as unreachable.
@@ -2705,7 +2773,7 @@
   var sjEl = document.getElementById("slideJobs"), sjAsk = null, sjAskT = null, sjKey = "", sjHid = {};
   function sjHideKey(blk) { return blk + " " + new Date().toDateString(); }
   function slideJobsPaint() {
-    var blk = shownKey, on = !!blk && blk !== "welcome" && document.body.classList.contains("on-agenda");
+    var blk = shownKey, on = !!blk && blk !== "welcome" && !shownClub && document.body.classList.contains("on-agenda");
     var jobs = on ? jobsFor(blk) : [];
     if (!jobs.length) { sjEl.classList.remove("on"); sjKey = ""; return; }
     var g = shownNinja ? SJ_GEO.ninja : SJ_GEO.reg;
@@ -2918,7 +2986,7 @@
   // The scoreboard happens if it's on, the link is set, it isn't a Band Ninja day,
   // and (once the slide's table has loaded) the table has a column for today.
   function scoreboardPlanned(d) {
-    if (!(+settings.scoreMinutes > 0) || !settings.closingUrl || isNinja(d) || !pack.name) return false;
+    if (!(+settings.scoreMinutes > 0) || !settings.closingUrl || isNinja(d) || !pack.name || pack.name === CLUB) return false;
     var data = sc.data[pack.name];
     return !data || todayCol(data.days) >= 0;
   }
@@ -2930,7 +2998,7 @@
     // Which block is in session by the schedule (ignoring the early lead-in)?
     var blk = null;
     if (mins_ > 0 && st.type !== "weekend") {
-      (settings.schedules[st.type] || []).forEach(function (b) {
+      daySched(st.type).forEach(function (b) {
         var t = nowMins(d);
         if (t >= mins(b[1]) && t < mins(b[2])) blk = b;
       });
@@ -2940,7 +3008,7 @@
       var endD = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, mins(blk[2]));
       if (pack.block !== key) {
         pack.block = key; pack.name = blk[0]; pack.end = endD.getTime(); pack.phase = null;
-        if (settings.closingUrl && +settings.scoreMinutes > 0 && !isNinja(d)) scoresLoad(blk[0]).catch(function () {});  // ready before it opens
+        if (settings.closingUrl && +settings.scoreMinutes > 0 && !isNinja(d) && blk[0] !== CLUB) scoresLoad(blk[0]).catch(function () {});  // ready before it opens
       }
       var left = packLeft(d), planned = scoreboardPlanned(d);
       var scoreAt = (+settings.scoreMinutes || 0) * 60000, packAt = (+settings.packMinutes || 0) * 60000;
@@ -2975,7 +3043,7 @@
           jobsPlanned ? "Class jobs check in " + bellText(left - scoreAt) : "Class change in " + bellText(left);
         packBell.textContent = line;
         // Band Ninja days have no rehearsal scores (Mat 11/10)
-        packStep4.textContent = isNinja(d) ? "Have a seat and be ready for class change" : "Have a seat and be ready for rehearsal scores";
+        packStep4.textContent = isNinja(d) || pack.name === CLUB ? "Have a seat and be ready for class change" : "Have a seat and be ready for rehearsal scores";
         percPack(pack.name);
         if (packEl.classList.contains("open") && !packDone[key + " call"] && d.getTime() - pack.shownAt >= JOBS_CALL_AT && jobsFor(pack.name).length) {
           packDone[key + " call"] = true; save(PACK_KEY, packDone);
@@ -3001,7 +3069,7 @@
         if (ended && jobsFor(ended, "after").length && !packDone[endedKey + " after"] && endedAt && d.getTime() - endedAt < 5 * 60000) {
           packDone[endedKey + " after"] = true; save(PACK_KEY, packDone);
           var nextStart = Infinity, t0 = nowMins(d);
-          (settings.schedules[st.type] || []).forEach(function (b) { if (mins(b[1]) >= mins(endedKey.split(" ")[2]) && mins(b[1]) > t0 - 1) nextStart = Math.min(nextStart, mins(b[1])); });
+          daySched(st.type).forEach(function (b) { if (mins(b[1]) >= mins(endedKey.split(" ")[2]) && mins(b[1]) > t0 - 1) nextStart = Math.min(nextStart, mins(b[1])); });
           var until = Math.min(endedAt + 10 * 60000, isFinite(nextStart) ? new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, nextStart).getTime() : Infinity);
           jobsChkOpen(ended, "after", until);
         }
@@ -3022,7 +3090,7 @@
   packCheck();
 
   // ===================== BAND NINJA SLIDES: COUNTDOWN TO PACK-UP (2.32.0, Mat 12/1) =====================
-  // "PACK UP IN m:ss" at the right end of the Band Ninja slide's header, counting to packMinutes before the block ends
+  // "PACK UP IN m:ss" at the right end of the Band Ninja slide's header (2.33.0: and the Club slide's), counting to packMinutes before the block ends
   // (when the pack-up screen comes up). Red with a pulse in the last 2 minutes. Hidden on agenda slides, the welcome
   // screen, when "Pack-up alert" is 0, and once pack-up starts (the pack-up screen/pill takes over the countdown).
   var ncEl = document.getElementById("ninjaCd"), ncT = document.getElementById("ninjaCdT");
@@ -3037,7 +3105,7 @@
     var d = now(), on = false, left = 0, packMs = (+settings.packMinutes || 0) * 60000;
     if (shownNinja && shownKey && shownKey !== "welcome" && packMs > 0 && dayType(d) !== "weekend") {
       var lead = Math.max(0, +settings.leadMinutes || 0), t = nowMins(d);
-      (settings.schedules[dayType(d)] || []).forEach(function (b) {
+      daySched(dayType(d)).forEach(function (b) {
         if (on || b[0] !== shownKey || t >= mins(b[2]) || t < mins(b[1]) - lead - 1) return;
         var packAt = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, mins(b[2])).getTime() - packMs;
         left = packAt - d.getTime();
@@ -3136,7 +3204,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.32.0";
+  var BUILD = "2.33.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3155,20 +3223,22 @@
 
   // 2.5.0: what ptest.js (Playing Test day) needs from the board
   window.__board = { call: scoresCall, settings: function () { return settings; }, now: now, ymd: ymd,
-    shown: function () { return { key: shownKey, ninja: shownNinja }; }, test: !!TEST,
+    // 2.33.0: on the Club slide key is null (no playing tests / rhythm tap roster for a club); slideKey is what's on screen
+    shown: function () { return { key: shownClub ? null : shownKey, ninja: shownNinja, club: shownClub, slideKey: shownKey }; }, test: !!TEST,
     // 2.6.0 (lunch.js): the day's schedule + whether a class is in session by its bell times (no early lead-in)
     state: function () {
       var d = now(), st = scheduleState(d), t = nowMins(d);
-      st.inClass = st.type !== "weekend" && (settings.schedules[st.type] || []).some(function (b) { return t >= mins(b[1]) && t < mins(b[2]); });
+      st.sched = st.type === "weekend" ? [] : daySched(st.type);
+      st.inClass = st.sched.some(function (b) { return t >= mins(b[1]) && t < mins(b[2]); });
       return st;
     },
     chime: function (kind) { if (kind === "end") scoreChime(); else packChime(); } };
 })();
 </script>
-<script src="ptnet.js?v=2.32.0"></script>
-<script src="ptest.js?v=2.32.0"></script>
-<script src="lunch.js?v=2.32.0"></script>
-<script src="rtap.js?v=2.32.0"></script>
-<script src="season.js?v=2.32.0"></script>
+<script src="ptnet.js?v=2.33.0"></script>
+<script src="ptest.js?v=2.33.0"></script>
+<script src="lunch.js?v=2.33.0"></script>
+<script src="rtap.js?v=2.33.0"></script>
+<script src="season.js?v=2.33.0"></script>
 </body>
 </html>

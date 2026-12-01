@@ -34,6 +34,28 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/1/2026: Modern Band Club slide (build 2.33.0)
+- Mat: IF days have clubs 9:09–9:49 (between 2nd and 3rd); his club is Modern Band (guitar, bass, drumset, keyboard basics).
+  Chose: Club slide every IF day (follows the IF day to Thursday), same as Ninja at the end (countdown → pack-up at 9:43, no
+  jobs/scores), one slide every time with a "No clubs today?" strip, content = 4 stations + expectations + no-club line.
+- Slide `club_mb` in the Band_Ninja_Day deck (last slide), made by duplicating p3 (same header/gold line height, so season
+  BAND_GEO.ninja and the countdown placement fit). Elements cl_title, cl_head, cl_b_gtr/bass/drum/keys, cl_s_* (today boxes),
+  cl_rules(+bar), cl_noclub(+bar). Text has no "6th/7th/8th Grade", so NinjaGoals.gs skips it.
+- Board: settings.club "09:09-09:49" (blank = off; Board Settings "Club time" overrides), clubSlide "club_mb", clubLink1/2.
+  CLUB = "Club" pseudo-block; daySched(type) = class schedule + Club on IF days, used by scheduleState, packCheck (+after-bell
+  nextStart), ninjaCd, __board.state().sched/inClass. jobsTodayBlocks/jobsDefaultBlock/testStartUrl still use settings.schedules.
+- show(): shownClub; shownNinja is also true for Club (so every "!shownNinja" agenda extra stays off; deck = Ninja deck).
+  Excluded explicitly: line pill, slide jobs card, scoreboard/scoresLoad. body.on-club hides 📖 Book + 🌍 Map, shows .btnClub.
+  __board.shown() → key null on Club (ptest/rtap ignore it), slideKey = "Club" (season.js header effects before the bell).
+- Club links: "Label | Drive link" → Drive /preview in the #book viewer (Slides links → /embed). Remote clears them when the
+  rows are blank. Rows added to Board Settings (27–29) with labels and no links yet.
+- Mat sent two files: Little Kids Rock "Guitar Resources" PDF (20 MB, 53 pages, LKR Teacher Manual guitar section) and
+  LKR_Guitar_Only.pptx (172 MB, 29 slides, ~150 MB of embedded audio/video). Not in his Drive; too big for the connector. NOT
+  put in the repo (public; copyrighted). Open: Mat uploads both to Drive, shares by link, pastes links into Club link 1/2. The
+  pptx's videos won't play in Drive's preview (needs PowerPoint, or the videos uploaded to Drive separately).
+- Tests: smoke.py IF club cases + "Club slide: deck, countdown, links, pack-up" + "Club slide off". "IF block (planning)" moved
+  to 8:45 (9:30 is Club now).
+
 ## 12/1/2026: Band Ninja pack-up countdown (build 2.32.0)
 - Mat chose: big countdown at the header's right end + pass-off line pill moved under it; red + pulse the last 2 minutes.
 - #ninjaCd / ninjaCdTick() (every 1 s, after packCheck): shown when shownNinja && a block is on screen && packMinutes > 0 && the
