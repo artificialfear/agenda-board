@@ -242,6 +242,21 @@ def main():
         print(("PASS" if ok else "FAIL"), "pack-up alert (IF day schedule, Band Ninja: no scores)")
         failures += 0 if ok else 1
         ctx.close()
+        # 2.32.0: Band Ninja slides count down to pack-up in the header (IF 1st 7:50–8:25, pack-up 8:19); red last 2 min
+        ctx, page = packctx("2026-11-10T08:00:00")
+        N = lambda: page.evaluate("window.__ninjaCd()")
+        a = N(); vis_a = page.is_visible("#ninjaCd")
+        if shots_dir: page.screenshot(path=str(shots_dir / "ninja_countdown.png"))
+        page.clock.fast_forward("17:30"); b = N()                # 8:17:30 → 1:30 left, red
+        if shots_dir: page.screenshot(path=str(shots_dir / "ninja_countdown_warn.png"))
+        page.clock.fast_forward("01:40"); c = N()                # 8:19:10 → pack-up started, hidden
+        ctx.close()
+        ctx, page = packctx("2026-11-06T08:00:00"); d = N(); ctx.close()   # regular day agenda slide: never shown
+        ctx, page = packctx("2026-11-10T08:00:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({packMinutes: 0}))"); e = N(); ctx.close()
+        ok = (a["on"] and vis_a and a["text"] == "19:00" and not a["warn"] and b["on"] and b["warn"] and b["text"] == "1:30"
+              and not c["on"] and not d["on"] and not e["on"])
+        print(("PASS" if ok else "FAIL"), "Band Ninja pack-up countdown" + ("" if ok else f" {[a, b, c, d, e]}"))
+        failures += 0 if ok else 1
         ctx, page = packctx("2026-11-06T08:31:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({packMinutes: 0}))")
         p0 = page.evaluate("window.__agendaBoard.pack()")
         ok = not p0["open"] and not p0["pill"]
