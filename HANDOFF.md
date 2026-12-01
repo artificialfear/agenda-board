@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.31.0 — see 11/20 below, ClosingScores v1.13 @16, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.35.0 — see 12/1 below, ClosingScores v1.14 @17, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -39,8 +39,10 @@
   = waiting, per raven-hub-code src/PassoffLine.js); live a=line answered correctly from Mat's Mac board settings (11:27);
   boardLine_ run in Node on today's rows with blanks counts them. Today's rows: most students closed 10–60 s after joining.
   Cause: board polled every 30 s + script cached 20 s → up to ~50 s behind, so short waits never showed.
-- Fix: board LINE_EVERY 6 s (test "line count refreshes within 8 s", break-tested). ClosingScores.gs v1.14: line cache 3 s
-  (Mat must paste + Manage deployments → edit → New version). Open: confirm on the ViewBoard next Ninja day; if it still
+- Fix: board LINE_EVERY 6 s (test "line count refreshes within 8 s", break-tested). ClosingScores.gs v1.14: line cache 3 s.
+  DEPLOYED 12/1 11:37 AM via Chrome "Browser 1" (macOS): live file was = previous main (line lengths; only emoji UTF-16
+  differences), Monaco model swapped to main 84cf4c9, saved, deployment AKfycbw9… → @17 (same URL). Live a=line/stats/config
+  checked OK afterwards. Open: confirm on the ViewBoard next Ninja day; if it still
   misses, check the viewboard's build (☰ menu) and the Network calls to a=line.
 
 ## 12/1/2026: big pass-off line card on the Ninja slides (build 2.34.0)
