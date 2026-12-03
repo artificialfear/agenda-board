@@ -2495,9 +2495,11 @@
     sc.idleAt = Date.now();
     if ((d.values[r] || [])[c] === v) return;
     if (v === "3" && n3Capped(d.rows[r])) return;
+    var was = closeDone(sc.block);
     d.values[r][c] = v;
     sc.queue.push({ block: sc.block, row: d.rows[r], day: d.days[c], v: v });
     scoresPaint(); scoresFlush();
+    closingNext(was, sc.block);
   }
   function scoresFlush() {
     if (sc.busy || sc.failed || !sc.queue.length) return;
@@ -2606,6 +2608,7 @@
   function n3Capped(lab) { return /^effort$/i.test(String(lab).trim()) && percMissToday(sc.block); }
   function jobSet(job, blk, r) {
     var rec = jobToday(job, blk); if (!rec) return;
+    var wasSb = closeDone(blk), wasJc = closeJobsDone(blk);
     rec.r = rec.r === r ? "" : r;
     var td = ymd(now()), jk = jobKey(job, blk), h = (perc.hist[jk] || []).filter(function (x) { return x.d !== td; });
     if (rec.r) h.push({ d: td, r: rec.r });
@@ -2621,6 +2624,51 @@
     if (rec.r === "miss" && !ninja) jobEffortCap(blk);                 // a 3 already given for Effort today → 2
     sc.idleAt = Date.now();
     if (sc.block === blk) scoresPaint();
+    closingNext(wasSb, blk);
+    // Band Ninja day check screen: same idea, once the Percussion Captains are answered the Stage Managers come up
+    if (!wasJc && job.after !== true && jobsMode === "close" && jobsBlk === blk && jobsEl.classList.contains("open") && closeJobsDone(blk)) {
+      clearTimeout(closeNextT);
+      closeNextT = setTimeout(function () {
+        if (jobsMode === "close" && jobsBlk === blk && jobsEl.classList.contains("open") && closeJobsDone(blk)) stageNow(blk);
+      }, CLOSE_NEXT_MS);
+    }
+  }
+  // 2.37.0 (Mat 12/3): once everything on the closing scoreboard is answered (all three scores + the Percussion Captains,
+  // whichever comes last; 3rd Block = just the scores), the scoreboard closes by itself and today's Stage Managers check
+  // comes up right away. It stays until Yes/No is tapped (then closes 2 s later), through the bell, until the next
+  // class starts. Only on the end-of-class (big) scoreboard, and only when the last answer goes in (fixing a score after
+  // that doesn't close it again).
+  var CLOSE_NEXT_MS = 1200, closeNextT = null;
+  function closeJobsDone(blk) {
+    var td = ymd(now());
+    return jobsFor(blk, "close").every(function (j) { var x = perc.day[td + " " + jobKey(j, blk)]; return !!(x && x.r); });
+  }
+  function closeDone(blk) {
+    var d = blk && sc.data[blk], c = d ? todayCol(d.days) : -1;
+    if (c < 0) return false;
+    return d.rows.every(function (_, r) { return !!(d.values[r] || [])[c]; }) && closeJobsDone(blk);
+  }
+  function closingNext(was, blk) {
+    if (was || !scoresEl.classList.contains("big") || sc.block !== blk || !closeDone(blk)) return;
+    clearTimeout(closeNextT);
+    closeNextT = setTimeout(function () {                              // a beat so the last tap shows before it closes
+      if (!scoresEl.classList.contains("big") || sc.block !== blk || !closeDone(blk)) return;
+      scoresClose(); stageNow(blk);
+    }, CLOSE_NEXT_MS);
+  }
+  // the Stage Managers check (jobs done after class), open until answered or the next class starts
+  function stageNow(blk) {
+    var left = jobsFor(blk, "after").filter(function (j) { var x = jobToday(j, blk); return x && !x.r; });
+    if (!left.length) { if (jobsMode === "close" && jobsBlk === blk) jobsChkPaint(); return; }
+    if (pack.block && pack.name === blk) { packDone[pack.block + " after"] = true; save(PACK_KEY, packDone); }   // no second pop-up at the bell
+    jobsChkOpen(blk, "after", stageUntil(blk));
+    packPill.classList.remove("show");
+  }
+  function stageUntil(blk) {
+    if (pack.name !== blk || !pack.end) return 0;
+    var e = new Date(pack.end), endM = e.getHours() * 60 + e.getMinutes(), next = Infinity;
+    daySched(dayType(e)).forEach(function (b) { if (mins(b[1]) >= endM) next = Math.min(next, mins(b[1])); });
+    return isFinite(next) ? new Date(e.getFullYear(), e.getMonth(), e.getDate(), 0, next).getTime() : pack.end + 15 * 60000;
   }
   // Today's Effort for that block: 3 → 2 on the slide. Works with the scoreboard closed too (Stage Managers are checked
   // after the bell, when the scoreboard is already gone).
@@ -2738,7 +2786,7 @@
     var blocks = jobsMode === "all" ? jobsTodayBlocks() : [];
     document.getElementById("jSub").innerHTML = blocks.length > 1 ? blocks.map(function (b) {
       return '<button class="j-blk' + (b === jobsBlk ? " sel" : "") + '" data-b="' + esc(b) + '">' + esc(b) + "</button>"; }).join("") :
-      esc(jobsBlk + " Block" + (jobsMode === "after" ? " · after class" : "") + (ninja ? " · Band Ninja Day" : ""));
+      esc(jobsBlk + " Block" + (jobsMode === "after" ? (pack.name === jobsBlk ? " · end of class" : " · after class") : "") + (ninja ? " · Band Ninja Day" : ""));
     document.getElementById("jRows").innerHTML = jobRows(jobsBlk, phase);
     jobsAutoClose();
     var miss = JOBS.some(function (j) { var x = perc.day[ymd(now()) + " " + jobKey(j, jobsBlk)]; return x && x.r === "miss"; });
@@ -3049,7 +3097,7 @@
         sChangeEl.textContent = "Class change in " + bellText(left);
         packClose();
         packPill.textContent = "★ Closing scores · class change in " + bellText(left);
-        packPill.classList.toggle("show", !scoresEl.classList.contains("open"));
+        packPill.classList.toggle("show", !scoresEl.classList.contains("open") && !jobsEl.classList.contains("open"));
       } else if (packAt > 0 && left <= packAt) {
         if (!packDone[key]) {
           packDone = {}; packDone[key] = true; save(PACK_KEY, packDone);   // only today's block is kept
@@ -3080,11 +3128,13 @@
     } else {
       if (pack.block) {
         var ended = pack.name, endedKey = pack.block, endedAt = pack.end;
-        pack.block = null; pack.name = null; packClose(); jobsChkClose();
+        // 2.37.0: a Stage Managers check that came up before the bell stays up (it closes when answered / next class)
+        var keepAfter = jobsEl.classList.contains("open") && jobsMode === "after" && jobsBlk === ended;
+        pack.block = null; pack.name = null; packClose(); if (!keepAfter) jobsChkClose();
         if (scoresEl.classList.contains("big")) scoresClose();         // class change: back to the normal screen
         // 2.22.0: jobs done after class (Stage Managers) are checked right after the bell, until the next block starts
         // (at most 10 minutes); the 🥁 Jobs button brings it back after that.
-        if (ended && jobsFor(ended, "after").length && !packDone[endedKey + " after"] && endedAt && d.getTime() - endedAt < 5 * 60000) {
+        if (ended && jobsFor(ended, "after").some(function (j) { var x = jobToday(j, ended); return x && !x.r; }) && !packDone[endedKey + " after"] && endedAt && d.getTime() - endedAt < 5 * 60000) {
           packDone[endedKey + " after"] = true; save(PACK_KEY, packDone);
           var nextStart = Infinity, t0 = nowMins(d);
           daySched(st.type).forEach(function (b) { if (mins(b[1]) >= mins(endedKey.split(" ")[2]) && mins(b[1]) > t0 - 1) nextStart = Math.min(nextStart, mins(b[1])); });
@@ -3222,7 +3272,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.36.0";
+  var BUILD = "2.37.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
