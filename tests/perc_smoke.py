@@ -316,6 +316,80 @@ def main():
         ctx.close()
         del CFG["Say job names"]; VOICE["on"] = False
 
+        # 6b) 2.37.0 (Mat 12/3): everything on the scoreboard answered → it closes and the Stage Managers check comes up
+        #     before the bell; it stays through the bell until answered or the next class starts
+        JIDS = lambda pg: pg.evaluate("[...document.querySelectorAll('#jRows .pj')].map(e => e.dataset.j)")
+        SCORE = lambda pg, r, v: CLICK(pg, f"#sGrid button[data-r='{r}'][data-v='{v}']")
+        reset_values(); sets.clear()
+        ctx, pg = board("2026-11-06T08:33:50")                                       # Fri 1st Block, scoreboard at 8:34
+        pg.clock.fast_forward("00:15"); pg.wait_for_timeout(400)
+        check("flow: scoreboard open", pg.evaluate("window.__agendaBoard.scores().open"))
+        CLICK(pg, "#sPerc .pj[data-j='perc'] .pc-b.ok"); pg.clock.run_for(2000); pg.wait_for_timeout(200)
+        check("flow: percussion first, scores missing → stays open", pg.evaluate("window.__agendaBoard.scores().open") and not pg.is_visible("#jobsChk"))
+        SCORE(pg, 0, "3"); SCORE(pg, 1, "2"); pg.clock.run_for(2000); pg.wait_for_timeout(200)
+        check("flow: two scores in → still open", pg.evaluate("window.__agendaBoard.scores().open"))
+        SCORE(pg, 2, "3"); pg.wait_for_timeout(150)
+        check("flow: last answer shows a beat before closing", pg.evaluate("window.__agendaBoard.scores().open"))
+        pg.clock.run_for(1500); pg.wait_for_timeout(400)
+        check("flow: last score → scoreboard closes", not pg.evaluate("window.__agendaBoard.scores().open"))
+        check("flow: Stage Managers check comes up", pg.is_visible("#jobsChk") and JIDS(pg) == ["stage"]
+              and "end of class" in pg.inner_text("#jSub") and "Wind A." in pg.inner_text("#jRows"), pg.inner_text("#jSub"))
+        check("flow: scores saved", state["values"][0][4] == "3" and state["values"][1][4] == "2" and state["values"][2][4] == "3", state["values"])
+        check("flow: no closing-scores pill over it", not pg.is_visible("#packPill"))
+        if shots: pg.screenshot(path=shots + "/flow_stage.png")
+        pg.clock.fast_forward("02:00"); pg.wait_for_timeout(400)                    # 8:36 bell: still up, no second pop-up
+        check("flow: stays up through the bell", pg.is_visible("#jobsChk") and JIDS(pg) == ["stage"])
+        CLICK(pg, "#jRows .pj[data-j='stage'] .pc-b.ok"); pg.wait_for_timeout(200)
+        pg.clock.run_for(2500); pg.wait_for_timeout(300)
+        check("flow: answered → closes 2 s later", not pg.is_visible("#jobsChk") and pg.evaluate("window.__agendaBoard.perc('1st', 'stage').today.r") == "ok")
+        pg.clock.fast_forward("01:00"); pg.wait_for_timeout(300)
+        check("flow: doesn't come back after the bell", not pg.is_visible("#jobsChk"))
+        check("no page errors (flow)", not pg.errs, pg.errs)
+        ctx.close()
+        # unanswered: closes when the next class (3rd, 9:30 on Fri? → whatever is next) starts; a ❌ still drops Effort 3 → 2
+        reset_values(); sets.clear()
+        ctx, pg = board("2026-11-06T08:33:50")
+        pg.clock.fast_forward("00:15"); pg.wait_for_timeout(400)
+        SCORE(pg, 0, "3"); SCORE(pg, 1, "3"); SCORE(pg, 2, "3"); pg.wait_for_timeout(200)
+        check("flow: scores alone don't close it (captains not answered)", pg.evaluate("window.__agendaBoard.scores().open"))
+        pg.clock.run_for(2000); pg.wait_for_timeout(200)
+        CLICK(pg, "#sPerc .pj[data-j='perc'] .pc-b.ok"); pg.clock.run_for(1500); pg.wait_for_timeout(400)
+        check("flow: captains last → closes, Stage Managers up", not pg.evaluate("window.__agendaBoard.scores().open") and JIDS(pg) == ["stage"])
+        CLICK(pg, "#jRows .pj[data-j='stage'] .pc-b.miss"); pg.wait_for_timeout(800)
+        check("flow: Stage Managers ❌ → Effort 3 → 2", state["values"][0][4] == "2", state["values"])
+        CLICK(pg, "#jRows .pj[data-j='stage'] .pc-b.miss"); pg.wait_for_timeout(200)       # un-answer it again
+        pg.clock.fast_forward("12:00"); pg.wait_for_timeout(400)
+        check("flow: unanswered stays past the bell", pg.is_visible("#jobsChk"))
+        pg.clock.fast_forward("01:00:00"); pg.wait_for_timeout(400)
+        check("flow: gone once the next class starts", not pg.is_visible("#jobsChk"))
+        ctx.close()
+        # fixing a score after everything's in doesn't close it again; 3rd Block (no percussion) closes on the last score
+        reset_values()
+        ctx, pg = board("2026-11-06T08:33:50")
+        pg.clock.fast_forward("00:15"); pg.wait_for_timeout(400)
+        CLICK(pg, "#sPerc .pj[data-j='perc'] .pc-b.ok"); SCORE(pg, 0, "3"); SCORE(pg, 1, "3"); SCORE(pg, 2, "3")
+        pg.clock.run_for(1500); pg.wait_for_timeout(300)
+        CLICK(pg, "#jClose"); pg.wait_for_timeout(100)
+        CLICK(pg, "#packPill"); pg.wait_for_timeout(300)
+        check("flow: pill reopens the scoreboard", pg.evaluate("window.__agendaBoard.scores().open"))
+        SCORE(pg, 1, "2"); pg.clock.run_for(2000); pg.wait_for_timeout(300)
+        check("flow: fixing a score keeps it open", pg.evaluate("window.__agendaBoard.scores().open") and not pg.is_visible("#jobsChk"))
+        ctx.close()
+        reset_values()
+        ctx, pg = board("2026-11-06T10:13:50")
+        pg.clock.fast_forward("00:15"); pg.wait_for_timeout(300); pg.clock.fast_forward("04:00"); pg.wait_for_timeout(500)   # 10:18:05 scoreboard
+        SCORE(pg, 0, "3"); SCORE(pg, 1, "3"); SCORE(pg, 2, "2"); pg.clock.run_for(1500); pg.wait_for_timeout(400)
+        check("flow: 3rd Block → closes on the last score, Stage Managers up", not pg.evaluate("window.__agendaBoard.scores().open")
+              and JIDS(pg) == ["stage"] and "Wind F." in pg.inner_text("#jRows"))
+        ctx.close()
+        # Band Ninja day: answering the captains on the jobs check switches it to the Stage Managers
+        ctx, pg = board("2026-11-10T08:22:50")
+        pg.evaluate(NINJA); pg.reload(); pg.wait_for_timeout(300); pg.clock.run_for(2500); pg.clock.fast_forward("00:15"); pg.wait_for_timeout(300)
+        check("Ninja flow: captains first", JIDS(pg) == ["perc"])
+        CLICK(pg, "#jRows .pj[data-j='perc'] .pc-b.ok"); pg.clock.run_for(1500); pg.wait_for_timeout(300)
+        check("Ninja flow: then the Stage Managers", pg.is_visible("#jobsChk") and JIDS(pg) == ["stage"])
+        ctx.close()
+
         # 7) 2.25.0: today's jobs on the agenda slide all class; tap a name twice = absent → next in line, they go next class
         SJ = lambda pg: pg.evaluate("""(() => { const e = document.getElementById('slideJobs'), r = e.getBoundingClientRect();
           const W = innerWidth, H = innerHeight, sh = Math.min(H, W * 9 / 16), sw = sh * 16 / 9, sx = (W - sw) / 2, sy = (H - sh) / 2;

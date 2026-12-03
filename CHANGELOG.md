@@ -2,6 +2,14 @@
 
 
 
+## 2.37.0 — 2026-12-03 (Mat)
+- **Closing scores → Stage Managers, automatically.** Once everything on the end-of-class scoreboard is answered (all three
+  scores and the Percussion Captains ✓/✗, in any order), the scoreboard closes by itself and the Stage Managers check comes
+  right up. In 3rd Block (no percussion) it happens after the last score. It stays on screen through the bell until you tap
+  Yes or No (then closes 2 seconds later), or until the next class starts. No second Stage Managers pop-up after the bell.
+- Changing a score after everything's in doesn't close the scoreboard again.
+- Band Ninja days work the same way: answering the Percussion Captains on the Class jobs check switches it to the Stage Managers.
+
 ## 2.36.0 — 2026-12-01 (Mat)
 - **Faster pass-off line count:** the board checks every 3 seconds (was 6), and ClosingScores.gs v1.15 remembers its answer
   2 seconds (was 3). Part of making the whole line faster (the Dojo and Hub sped up the same day).

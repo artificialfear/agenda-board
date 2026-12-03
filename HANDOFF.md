@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.35.0 — see 12/1 below, ClosingScores v1.15 @18, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.37.0 — see 12/3 + 12/1 below, ClosingScores v1.15 @18, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -33,6 +33,20 @@
 - Untested in class: 2.15–2.30, especially slide jobs card, make-ups, warm-ups, welcome themes on the ViewBoard (emoji/perf).
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
+
+## 12/3/2026: scoreboard → Stage Managers (build 2.37.0, board only)
+- Mat: after Yes/No on Percussion Captains, close the score screen and show the day's Stage Managers until answered.
+  Chose: close only when EVERYTHING is in (3 scores + close-phase jobs, whichever is last); 3rd Block = after the 3 scores;
+  stays until answered or the next class starts.
+- closeDone(blk)/closeJobsDone(blk); closingNext(was, blk) from scoresTap + jobSet (transition only, big scoreboard only,
+  1.2 s delay CLOSE_NEXT_MS) → scoresClose + stageNow(blk) = jobsChkOpen(blk, "after", stageUntil) and packDone[<block> after]
+  so the after-bell pop-up doesn't repeat. stageUntil = next block start in daySched after pack.end (last block: +15 min).
+  Bell: keepAfter leaves an open after-mode check for the ended block up. After-bell auto-open now skips if every after-job
+  is already answered. Score-phase pill hidden while the jobs check is open. jSub says "end of class" before the bell.
+  Ninja close-mode check → stageNow when the close jobs are answered.
+- Tests: perc_smoke.py 124 (flow section 6b; break-checked closingNext + keepAfter). lunch_smoke "opens with countdown to
+  pack-up" fails on main too (pre-existing, not from this change).
+- Open: try it in class.
 
 ## 12/1/2026: faster queue (build 2.36.0, ClosingScores.gs v1.15; with Dojo v89 / Hub v118 in raven-hub-code)
 - DEPLOYED: ClosingScores v1.15 @18 (12:17 PM, via Chrome, live was v1.14 exactly); Dojo v89 + Hub v118 via deploy.sh.
