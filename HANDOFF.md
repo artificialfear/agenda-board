@@ -34,6 +34,11 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/4/2026: seating chart zoom (build 2.39.0, board only)
+- sz {z 1–5, tx, ty, w0, h0, page}; seatsLay places the canvas by left/top/width/height (pan clamped, 40 px past the edge);
+  seatsZoomAt keeps the point under the finger; seatsSharp re-renders 0.25 s after zooming into a spare canvas (≤ 4096 px a side).
+  Pointer events: 1 finger pans (zoomed), 2 pinch, tap/double-tap; wheel; keys + − Esc. Smoke "seats: zoom, pan, fit" (break-tested).
+
 ## 12/3/2026 evening: 💺 Seats (build 2.38.0 + ClosingScores.gs v1.16; LIVE 12/4 ~7:25 AM: script @19 by clasp (live matched 14b0ecd first), board pushed)
 - Mat: "add the flipped versions of each grade [seating chart PDFs] to their daily agenda slide for quick reference". Choices:
   a 💺 Seats button (not on the slide itself), PDFs sent through the private script (not shared by link).

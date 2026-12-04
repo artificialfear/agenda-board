@@ -571,6 +571,26 @@ def main():
         ink = page.evaluate("""(function(){var c=document.getElementById('seatsCanvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=0;
           for(var i=0;i<d.length;i+=4) if(d[i]<100) n++; return n;})()""")
         if shots_dir: page.screenshot(path=str(shots_dir / "seats.png"))
+        # 2.39.0 zoom: + zooms about the middle and redraws sharper; drag moves; tap outside does nothing while zoomed;
+        # Fit goes back; double-tap zooms on that spot; wheel zooms; tap outside (not zoomed) closes
+        page.click("#seatsIn"); page.click("#seatsIn"); page.wait_for_timeout(600); z1 = S()
+        page.mouse.move(800, 400); page.mouse.down(); page.mouse.move(700, 350, steps=5); page.mouse.up(); page.wait_for_timeout(100); z2 = S()
+        page.mouse.click(30, 30); page.wait_for_timeout(450); z3 = S()
+        page.click("#seatsFit"); page.wait_for_timeout(100); z4 = S()
+        page.mouse.dblclick(500, 300); page.wait_for_timeout(600); z5 = S()
+        page.mouse.dblclick(800, 400); page.wait_for_timeout(100); z6 = S()
+        page.mouse.move(800, 400); page.mouse.wheel(0, -300); page.wait_for_timeout(100); z7 = S()
+        page.click("#seatsFit"); page.wait_for_timeout(100)
+        z8 = page.evaluate("""(function(){var el=document.getElementById('seats');
+          function f(t,id,x,y){el.dispatchEvent(new PointerEvent(t,{pointerId:id,pointerType:'touch',clientX:x,clientY:y,bubbles:true}));}
+          f('pointerdown',1,700,400); f('pointerdown',2,900,400); f('pointermove',2,1000,400); f('pointermove',2,1100,400);
+          f('pointerup',2,1100,400); f('pointerup',1,700,400); return window.__agendaBoard.seats();})()""")
+        page.click("#seatsFit"); page.wait_for_timeout(450)
+        zok = (abs(z8["z"] - 2) < 0.01 and abs(z1["z"] - 2.25) < 0.01 and z1["css"][0] > s1["css"][0] * 2.2 and z1["cv"][0] > s1["cv"][0] * 2
+               and z2["tx"] < -50 and z2["ty"] < -20 and z3["open"] and z4["z"] == 1 and z4["tx"] == 0
+               and abs(z5["z"] - 2.5) < 0.01 and z5["tx"] > 100 and z6["z"] == 1 and z7["z"] > 1.1)
+        print(("PASS" if zok else "FAIL"), f"{'seats: zoom, pan, fit':34s}" + ("" if zok else f" {s1} {z1} {z2} {z3} {z4} {z5} {z6} {z7} {z8}"))
+        failures += 0 if zok else 1
         page.mouse.click(30, 30); page.wait_for_timeout(100); s2 = S()
         stored = page.evaluate("JSON.stringify(localStorage).indexOf('Seat Test') >= 0 || JSON.stringify(localStorage).indexOf('JVBER') >= 0")
         page.click("#btnSeats"); page.wait_for_timeout(200)

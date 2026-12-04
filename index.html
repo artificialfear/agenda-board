@@ -235,15 +235,23 @@
     box-shadow: 0 4px 14px rgba(0,0,0,.35); }
   body.has-seats #btnSeats { display: block; }
   body.on-club #btnSeats, body.timer-open #btnSeats { display: none !important; }
-  #seats { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 34; display: none; background: #1f2a44; cursor: pointer; }
+  #seats { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 34; display: none; background: #1f2a44;
+    overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
   #seats.open { display: block; }
-  #seats canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff;
-    border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  /* 2.39.0: pinch / double-tap / + − zoom; the canvas is placed by left/top/width/height from seatsLay() */
+  #seats canvas { position: absolute; left: 0; top: 0; background: #fff; border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #seats.zoomed canvas { border-radius: 0; cursor: grab; }
   #seats .s-load { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
     color: #c9d0de; font: 2.4vh "Segoe UI", Arial, sans-serif; pointer-events: none; }
-  #seatsClose { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; background: #c9a227;
-    color: #141c30; border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer;
+  #seatsBar { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; display: flex; gap: 10px; }
+  #seatsBar button { background: #c9a227; color: #141c30; border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer;
     font: 600 22px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+  #seatsBar .s-z { background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; padding: 8px 22px; min-width: 64px; }
+  #seatsOut, #seatsIn { font: 700 30px Arial, sans-serif; line-height: 1; }
+  #seatsHint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 2; color: #c9d0de; pointer-events: none;
+    font: 600 18px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em; background: rgba(20,28,48,.75);
+    padding: 6px 16px; border-radius: 999px; transition: opacity .4s; }
+  #seats.zoomed #seatsHint, #seats.hint-done #seatsHint { opacity: 0; }   /* fades after 4 s: it sits over the chart's title */
 
   /* ---------- Method book ---------- */
   body.has-book #btnBook { display: block; }
@@ -750,8 +758,8 @@
   <div id="overrideBadge" title="Tap to return to automatic"></div>
 </div>
 
-<!-- 2.38.0: concert seating chart, audience view (tap anywhere to close) -->
-<div id="seats" role="dialog" aria-label="Concert seating chart"><div class="s-load" id="seatsLoad">Loading…</div><canvas id="seatsCanvas"></canvas><button id="seatsClose">✕ Close</button></div>
+<!-- 2.38.0: concert seating chart, audience view (2.39.0: zoom; tap outside the chart or ✕ Close to close) -->
+<div id="seats" role="dialog" aria-label="Concert seating chart"><div class="s-load" id="seatsLoad">Loading…</div><canvas id="seatsCanvas"></canvas><div id="seatsHint">Pinch or double-tap to zoom</div><div id="seatsBar"><button id="seatsOut" class="s-z" aria-label="Zoom out">−</button><button id="seatsFit" class="s-z" aria-label="Whole chart">Fit</button><button id="seatsIn" class="s-z" aria-label="Zoom in">+</button><button id="seatsClose">✕ Close</button></div></div>
 
 <!-- World map: where our songs, composers and instruments come from (map/index.html) -->
 <div id="mapView" role="dialog" aria-label="Music around the world"><iframe id="mapFrame" title="Music around the world"></iframe></div>
@@ -2236,34 +2244,120 @@
     });
     return seatsLib;
   }
+  // 2.39.0 (Mat 12/4): zoom. Pinch, double-tap (zoom in on that spot / back to whole chart), mouse wheel, or − Fit +.
+  // Drag to move around when zoomed. Tap the dark area outside the chart (not zoomed) or ✕ Close to close.
+  // The chart is drawn once to fit, then redrawn sharp for the zoom level 0.25 s after zooming stops (max 4096 px a side).
+  var SZ = { max: 5, step: 1.5, dbl: 2.5, bar: 76, edge: 40 };
+  var sz = { z: 1, tx: 0, ty: 0, w0: 0, h0: 0, page: null, pageVer: "", tok: 0, timer: 0 };
+  function seatsLay() {
+    var iw = innerWidth, ih = innerHeight - SZ.bar, w = sz.w0 * sz.z, h = sz.h0 * sz.z;
+    var mx = Math.max(0, (w - iw) / 2 + SZ.edge), my = Math.max(0, (h - ih) / 2 + SZ.edge);
+    if (w <= iw) sz.tx = 0; else sz.tx = Math.max(-mx, Math.min(mx, sz.tx));
+    if (h <= ih) sz.ty = 0; else sz.ty = Math.max(-my, Math.min(my, sz.ty));
+    seatsCv.style.width = Math.round(w) + "px"; seatsCv.style.height = Math.round(h) + "px";
+    seatsCv.style.left = Math.round((iw - w) / 2 + sz.tx) + "px"; seatsCv.style.top = Math.round((ih - h) / 2 + sz.ty) + "px";
+    seatsEl.classList.toggle("zoomed", sz.z > 1.01);
+  }
+  function seatsZoomAt(nz, px, py) {          // keep the chart point under (px, py) where it is
+    nz = Math.max(1, Math.min(SZ.max, nz));
+    var iw = innerWidth, ih = innerHeight - SZ.bar;
+    var L = (iw - sz.w0 * sz.z) / 2 + sz.tx, T = (ih - sz.h0 * sz.z) / 2 + sz.ty;
+    var u = (px - L) / sz.z, v = (py - T) / sz.z;
+    sz.tx = px - u * nz - (iw - sz.w0 * nz) / 2; sz.ty = py - v * nz - (ih - sz.h0 * nz) / 2; sz.z = nz;
+    seatsLay(); seatsSharpSoon();
+  }
+  function seatsSharpSoon() { clearTimeout(sz.timer); sz.timer = setTimeout(seatsSharp, 250); }
+  function seatsSharp() {                     // redraw at the zoom level, into a spare canvas, then copy (no flicker)
+    var pg = sz.page; if (!pg || !seatsEl.classList.contains("open")) return;
+    var dpr = window.devicePixelRatio || 1, want = sz.w0 * sz.z * dpr, cap = Math.min(1, 4096 / want, 4096 / (sz.h0 * sz.z * dpr));
+    var scale = (want * cap) / pg.getViewport({ scale: 1 }).width, key = sz.pageVer + "|" + Math.round(want * cap);
+    if (seatsDrawn === key) return;
+    var tok = ++sz.tok, vp = pg.getViewport({ scale: scale }), tmp = document.createElement("canvas");
+    tmp.width = Math.round(vp.width); tmp.height = Math.round(vp.height);
+    pg.render({ canvasContext: tmp.getContext("2d"), viewport: vp }).promise.then(function () {
+      if (tok !== sz.tok) return;
+      seatsCv.width = tmp.width; seatsCv.height = tmp.height; seatsCv.getContext("2d").drawImage(tmp, 0, 0);
+      seatsDrawn = key; seatsLoad.style.display = "none"; seatsCv.style.visibility = "visible";
+    }).catch(function () {});
+  }
   function seatsDraw() {
     var c = seats[seatsFor]; if (!c || !c.bytes) return;
-    var key = c.ver + "|" + innerWidth + "x" + innerHeight;
-    if (seatsDrawn === key) { seatsLoad.style.display = "none"; return; }
+    function fitTo(pg) {
+      var v1 = pg.getViewport({ scale: 1 }), fit = Math.min((innerWidth - 24) / v1.width, (innerHeight - SZ.bar - 16) / v1.height);
+      sz.w0 = v1.width * fit; sz.h0 = v1.height * fit; seatsLay(); seatsSharp();
+    }
+    if (sz.page && sz.pageVer === c.ver) { fitTo(sz.page); return; }
     seatsLoad.textContent = "Loading the seating chart…"; seatsLoad.style.display = "flex"; seatsCv.style.visibility = "hidden";
     seatsPdfjs().then(function (lib) {
       return lib.getDocument({ data: c.bytes.slice() }).promise;      // pdf.js takes over the buffer it's given
     }).then(function (doc) { return doc.getPage(1); }).then(function (pg) {
       if (seatsFor !== shownKey || seats[seatsFor] !== c) return;
-      var v1 = pg.getViewport({ scale: 1 }), fit = Math.min((innerWidth - 24) / v1.width, (innerHeight - 90) / v1.height);
-      var dpr = window.devicePixelRatio || 1, vp = pg.getViewport({ scale: fit * dpr });
-      seatsCv.width = Math.round(vp.width); seatsCv.height = Math.round(vp.height);
-      seatsCv.style.width = Math.round(vp.width / dpr) + "px"; seatsCv.style.height = Math.round(vp.height / dpr) + "px";
-      seatsCv.style.marginTop = "-33px";
-      return pg.render({ canvasContext: seatsCv.getContext("2d"), viewport: vp }).promise.then(function () {
-        seatsDrawn = key; seatsLoad.style.display = "none"; seatsCv.style.visibility = "visible";
-      });
+      sz.page = pg; sz.pageVer = c.ver; seatsDrawn = ""; fitTo(pg);
     }).catch(function (e) { seatsLoad.textContent = "Couldn't show the seating chart (" + (e && e.message || e) + ")"; });
   }
   function seatsOpen() {
     if (!seats[shownKey] || !seats[shownKey].bytes) return;
-    if (seatsFor !== shownKey) seatsDrawn = "";
-    seatsFor = shownKey; seatsEl.classList.add("open"); seatsDraw();
+    seatsFor = shownKey; sz.z = 1; sz.tx = sz.ty = 0;
+    seatsEl.classList.remove("hint-done"); seatsEl.classList.add("open"); seatsDraw();
+    clearTimeout(sz.hint); sz.hint = setTimeout(function () { seatsEl.classList.add("hint-done"); }, 4000);
   }
-  function seatsClose() { seatsEl.classList.remove("open"); }
+  function seatsClose() { seatsEl.classList.remove("open"); clearTimeout(sz.timer); }
+  function seatsCenter() { return [innerWidth / 2, (innerHeight - SZ.bar) / 2]; }
   document.getElementById("btnSeats").onclick = seatsOpen;
-  seatsEl.addEventListener("click", seatsClose);           // tap anywhere (incl. ✕ Close)
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") seatsClose(); });
+  document.getElementById("seatsClose").onclick = seatsClose;
+  document.getElementById("seatsIn").onclick = function () { var c = seatsCenter(); seatsZoomAt(sz.z * SZ.step, c[0], c[1]); };
+  document.getElementById("seatsOut").onclick = function () { var c = seatsCenter(); seatsZoomAt(sz.z / SZ.step, c[0], c[1]); };
+  document.getElementById("seatsFit").onclick = function () { sz.tx = sz.ty = 0; seatsZoomAt(1, 0, 0); };
+  document.getElementById("seatsBar").addEventListener("pointerdown", function (e) { e.stopPropagation(); });
+  // Gestures: one finger drags (when zoomed), two fingers pinch; a short still touch is a tap.
+  var sp = {}, spTap = null, spLast = null;
+  function spList() { return Object.keys(sp).map(function (k) { return sp[k]; }); }
+  seatsEl.addEventListener("pointerdown", function (e) {
+    if (!seatsEl.classList.contains("open")) return;
+    try { seatsEl.setPointerCapture(e.pointerId); } catch (err) {}
+    sp[e.pointerId] = { x: e.clientX, y: e.clientY };
+    var n = spList().length;
+    spTap = n === 1 ? { x: e.clientX, y: e.clientY, t: Date.now(), onChart: e.target === seatsCv, moved: false } : null;
+  });
+  seatsEl.addEventListener("pointermove", function (e) {
+    var p = sp[e.pointerId]; if (!p) return;
+    var pts = spList();
+    if (pts.length >= 2) {
+      var a = pts[0], b = pts[1], d0 = Math.hypot(a.x - b.x, a.y - b.y), m0 = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      p.x = e.clientX; p.y = e.clientY;
+      var d1 = Math.hypot(a.x - b.x, a.y - b.y), m1 = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+      if (d0 > 0) seatsZoomAt(sz.z * d1 / d0, m0[0], m0[1]);
+      sz.tx += m1[0] - m0[0]; sz.ty += m1[1] - m0[1]; seatsLay();
+      return;
+    }
+    var dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (spTap && Math.hypot(e.clientX - spTap.x, e.clientY - spTap.y) > 12) spTap.moved = true;
+    if (sz.z > 1.01) { sz.tx += dx; sz.ty += dy; seatsLay(); }
+  });
+  function spEnd(e) {
+    if (!sp[e.pointerId]) return;
+    delete sp[e.pointerId];
+    var tap = spTap; spTap = null;
+    if (!tap || tap.moved || Date.now() - tap.t > 400 || e.type === "pointercancel") return;
+    var now = Date.now();
+    if (tap.onChart) {
+      if (spLast && now - spLast.t < 400 && Math.hypot(tap.x - spLast.x, tap.y - spLast.y) < 40) {   // double-tap
+        spLast = null;
+        if (sz.z > 1.2) { sz.tx = sz.ty = 0; seatsZoomAt(1, 0, 0); } else seatsZoomAt(SZ.dbl, tap.x, tap.y);
+      } else spLast = { x: tap.x, y: tap.y, t: now };
+    } else if (sz.z <= 1.01) seatsClose();                // tap outside the chart
+  }
+  seatsEl.addEventListener("pointerup", spEnd);
+  seatsEl.addEventListener("pointercancel", spEnd);
+  seatsEl.addEventListener("wheel", function (e) {
+    e.preventDefault(); seatsZoomAt(sz.z * (e.deltaY < 0 ? 1.2 : 1 / 1.2), e.clientX, e.clientY);
+  }, { passive: false });
+  document.addEventListener("keydown", function (e) {
+    if (!seatsEl.classList.contains("open")) return;
+    if (e.key === "Escape") seatsClose();
+    else if (e.key === "+" || e.key === "=") document.getElementById("seatsIn").onclick();
+    else if (e.key === "-") document.getElementById("seatsOut").onclick();
+  });
   window.addEventListener("resize", function () { if (seatsEl.classList.contains("open")) seatsDraw(); });
   window.seatsSync = function () {
     if (seatsEl.classList.contains("open") && seatsFor !== shownKey) seatsClose();   // class change
@@ -3331,7 +3425,8 @@
     perc: function (blk, id) { return { state: JSON.parse(JSON.stringify(perc)), today: blk ? percToday(blk, id) : null, streak: blk ? percStreak(blk, id) : 0 }; },
     shown: function () { return shownKey; }, ninja: function () { return shownNinja; }, slideUrl: slideUrl,
     seats: function () { return { has: document.body.classList.contains("has-seats"), open: seatsEl.classList.contains("open"),
-      drawn: seatsDrawn, cv: [seatsCv.width, seatsCv.height], load: seatsLoad.style.display === "none" ? "" : seatsLoad.textContent,
+      drawn: seatsDrawn, cv: [seatsCv.width, seatsCv.height], z: sz.z, tx: sz.tx, ty: sz.ty,
+      css: [parseInt(seatsCv.style.width, 10), parseInt(seatsCv.style.height, 10), parseInt(seatsCv.style.left, 10), parseInt(seatsCv.style.top, 10)], load: seatsLoad.style.display === "none" ? "" : seatsLoad.textContent,
       cached: Object.keys(seats).filter(function (b) { return seats[b].bytes; }) }; },
     book: function () { return { has: document.body.classList.contains("has-book"), open: bookEl.classList.contains("open"),
       src: bookFrame.getAttribute("src") || "" }; },
@@ -3370,7 +3465,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.38.0";
+  var BUILD = "2.39.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {

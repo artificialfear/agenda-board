@@ -2,6 +2,11 @@
 
 
 
+## 2.39.0 — 2026-12-04 (Mat)
+- **Zoom on the seating chart.** Pinch, double-tap a spot (double-tap again = whole chart), the mouse wheel, or the new
+  − Fit + buttons. Drag to move around while zoomed. The chart is redrawn sharp at each zoom level. Tapping outside the chart
+  closes it only when not zoomed; ✕ Close always does. A "Pinch or double-tap to zoom" hint shows for 4 s.
+
 ## 2.38.0 — 2026-12-03 (Mat)
 - **💺 Seats button.** During a class, 💺 Seats opens that class's concert seating chart full screen in audience view, so
   students can find their chairs. Tap anywhere to close; it also closes at class change. The button only shows when there is
