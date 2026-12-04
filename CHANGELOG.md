@@ -2,7 +2,7 @@
 
 
 
-## 2.38.0 — 2026-12-03 (Mat) — NOT LIVE YET (needs ClosingScores v1.16 deployed first)
+## 2.38.0 — 2026-12-03 (Mat)
 - **💺 Seats button.** During a class, 💺 Seats opens that class's concert seating chart full screen in audience view, so
   students can find their chairs. Tap anywhere to close; it also closes at class change. The button only shows when there is
   a chart for that grade: the newest PDF in the seating-chart Drive folder whose name has "flipped" and the grade ("7th grade

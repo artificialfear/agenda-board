@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.37.0 — see 12/3 + 12/1 below, ClosingScores v1.15 @18, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.38.0 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -34,7 +34,7 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
-## 12/3/2026 evening: 💺 Seats (build 2.38.0 + ClosingScores.gs v1.16; committed, NOT deployed: waiting for Mat's OK)
+## 12/3/2026 evening: 💺 Seats (build 2.38.0 + ClosingScores.gs v1.16; LIVE 12/4 ~7:25 AM: script @19 by clasp (live matched 14b0ecd first), board pushed)
 - Mat: "add the flipped versions of each grade [seating chart PDFs] to their daily agenda slide for quick reference". Choices:
   a 💺 Seats button (not on the slide itself), PDFs sent through the private script (not shared by link).
 - Server a=seats&block=[&have=] → boardSeats_: grade from CLOSING.BLOCK_BANDS, newest PDF in CLOSING.SEATS_FOLDER
