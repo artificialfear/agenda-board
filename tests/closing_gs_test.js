@@ -57,4 +57,22 @@ r=doGet({parameter:{a:'voices',k:K,have:'1700000000000'}}); a.ok(r.ok&&r.same); 
 a.equal(doGet({parameter:{a:'voices',k:'nope'}}).ok,false); a.equal(vReads,1);
 global.DriveApp={getFileById:()=>{throw new Error('File not found');}};
 r=doGet({parameter:{a:'voices',k:K}}); a.equal(r.ok,false); a.ok(/not found/.test(r.error));
+// v1.16 seats: newest "flipped" PDF for the class's grade; have = same → {same}; none → {none}; setting folder / off; key required
+let seatFiles=[],seatFolder=null,seatReads=0;
+const mkF=(id,name,t,mime)=>({getId:()=>id,getName:()=>name,getMimeType:()=>mime||'application/pdf',getLastUpdated:()=>new Date(t),
+ getBlob:()=>({getBytes:()=>{seatReads++;return [65,66,67];}})});
+global.Utilities.base64Encode=b=>Buffer.from(b).toString('base64');
+global.DriveApp={getFolderById:id=>{seatFolder=id;let i=0;return {getFiles:()=>({hasNext:()=>i<seatFiles.length,next:()=>seatFiles[i++]})};}};
+seatFiles=[mkF('A','6th Grade Band.pdf',5),mkF('B','6th grade band (flipped).pdf',3),mkF('C','7th grade (flipped).pdf',4),mkF('D','8th grade (flipped).pdf',2),
+ mkF('E','7th grade (flipped) old.pdf',1),mkF('F','17th grade flipped.pdf',9),mkF('G','7th grade flipped notes.docx',9,'application/vnd.google-apps.document')];
+r=doGet({parameter:{a:'seats',block:'3rd',k:K}}); a.ok(r.ok,r.error); a.equal(r.name,'7th grade (flipped)'); a.equal(r.ver,'C:4'); a.equal(r.pdf,'QUJD');
+a.equal(seatFolder,CLOSING.SEATS_FOLDER);
+r=doGet({parameter:{a:'seats',block:'4th',k:K,have:'C:4'}}); a.ok(r.same); a.equal(r.pdf,undefined); a.equal(seatReads,1);
+a.equal(doGet({parameter:{a:'seats',block:'6th',k:K}}).ver,'B:3'); a.equal(doGet({parameter:{a:'seats',block:'7th',k:K}}).ver,'B:3');
+a.equal(doGet({parameter:{a:'seats',block:'1st',k:K}}).ver,'D:2');
+seatFiles=[mkF('A','6th Grade Band.pdf',5)]; r=doGet({parameter:{a:'seats',block:'6th',k:K}}); a.ok(r.ok&&r.none);
+a.equal(doGet({parameter:{a:'seats',block:'1st',k:'nope'}}).ok,false); a.equal(doGet({parameter:{a:'seats',block:'2nd',k:K}}).ok,false);
+bsRows.push(['Seating charts folder','https://drive.google.com/drive/folders/1ZZZZZZZZZZZZZZZZZZZZZZZZZ?usp=x']);
+seatFiles=[mkF('D','8th grade (flipped).pdf',2)]; a.equal(doGet({parameter:{a:'seats',block:'1st',k:K}}).ver,'D:2'); a.equal(seatFolder,'1ZZZZZZZZZZZZZZZZZZZZZZZZZ');
+bsRows[bsRows.length-1][1]='off'; seatFolder=null; r=doGet({parameter:{a:'seats',block:'1st',k:K}}); a.ok(r.none); a.equal(seatFolder,null);
 console.log('ClosingScores.gs checks ok');

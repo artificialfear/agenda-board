@@ -34,6 +34,19 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/3/2026 evening: 💺 Seats (build 2.38.0 + ClosingScores.gs v1.16; committed, NOT deployed: waiting for Mat's OK)
+- Mat: "add the flipped versions of each grade [seating chart PDFs] to their daily agenda slide for quick reference". Choices:
+  a 💺 Seats button (not on the slide itself), PDFs sent through the private script (not shared by link).
+- Server a=seats&block=[&have=] → boardSeats_: grade from CLOSING.BLOCK_BANDS, newest PDF in CLOSING.SEATS_FOLDER
+  (10EmjtjI8KZpsS_iUKUlujFYGLbaPSlkg; Board Settings "Seating charts folder" overrides, "off" = none) named "...Nth grade...flipped...";
+  {ver: id:updated, name, pdf base64} / {same} / {none}. No new permissions (DriveApp already used).
+- Board: seatsSync on class change + every minute (refetch after 10 min, have=ver), memory only (names), button #btnSeats
+  (💺 = Unicode 6, ok on the ViewBoard), overlay #seats + canvas drawn by lib/pdfjs (loaded on first open). Hidden on Club / timer.
+- Tests: closing_gs_test.js (seats block, break-tested), smoke.py "seats: flipped chart per class" (made-up PDF; checks drawing,
+  close at class change, not in localStorage, no button for a grade with no chart). 80/80 smoke.
+- Deploy order: ClosingScores v1.16 first (clasp, deployment AKfycbw9… → new version), THEN push the board.
+- Flag for Mat: the 5 PDFs in that folder are "Anyone with the link" in Drive; restricting them doesn't affect the board.
+
 ## 12/3/2026: scoreboard → Stage Managers (build 2.37.0, board only)
 - Mat: after Yes/No on Percussion Captains, close the score screen and show the day's Stage Managers until answered.
   Chose: close only when EVERYTHING is in (3 scores + close-phase jobs, whichever is last); 3rd Block = after the 3 scores;

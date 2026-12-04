@@ -229,6 +229,22 @@
   body.has-jobs #btnJobs { display: block; }
   body.timer-open #btnJobs { display: none !important; }
 
+  /* ---------- 2.38.0: 💺 Seats = this class's concert seating chart, audience view (ClosingScores a=seats; Mat 12/3) ---------- */
+  #btnSeats { display: none; background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; border-radius: 999px;
+    padding: 10px 18px; cursor: pointer; font: 600 20px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em;
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  body.has-seats #btnSeats { display: block; }
+  body.on-club #btnSeats, body.timer-open #btnSeats { display: none !important; }
+  #seats { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 34; display: none; background: #1f2a44; cursor: pointer; }
+  #seats.open { display: block; }
+  #seats canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: #fff;
+    border-radius: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+  #seats .s-load { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center;
+    color: #c9d0de; font: 2.4vh "Segoe UI", Arial, sans-serif; pointer-events: none; }
+  #seatsClose { position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 2; background: #c9a227;
+    color: #141c30; border: 0; border-radius: 999px; padding: 12px 26px; cursor: pointer;
+    font: 600 22px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+
   /* ---------- Method book ---------- */
   body.has-book #btnBook { display: block; }
   #btnBook { display: none; background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; border-radius: 999px;
@@ -726,12 +742,16 @@
   <button id="btnJobs" aria-label="Class jobs check">🥁 Jobs</button>
   <button id="btnRhythm" aria-label="Show the rhythm of the day big">♪ Rhythm</button>
   <button id="btnBook" aria-label="Show the method book">📖 Book</button>
+  <button id="btnSeats" aria-label="Show this class's concert seating chart">💺 Seats</button>
   <button id="btnClub1" class="btnClub"></button>
   <button id="btnClub2" class="btnClub"></button>
   <button id="btnMap" aria-label="Open the world map">🌍 Map</button>
   <button id="btnArtic" aria-label="Articulation or dynamics of the day">🎵 Articulation</button>
   <div id="overrideBadge" title="Tap to return to automatic"></div>
 </div>
+
+<!-- 2.38.0: concert seating chart, audience view (tap anywhere to close) -->
+<div id="seats" role="dialog" aria-label="Concert seating chart"><div class="s-load" id="seatsLoad">Loading…</div><canvas id="seatsCanvas"></canvas><button id="seatsClose">✕ Close</button></div>
 
 <!-- World map: where our songs, composers and instruments come from (map/index.html) -->
 <div id="mapView" role="dialog" aria-label="Music around the world"><iframe id="mapFrame" title="Music around the world"></iframe></div>
@@ -1246,6 +1266,7 @@
     if (window.scoresSync) window.scoresSync();
     if (window.rhythmSync) window.rhythmSync();
     if (window.bookSync) window.bookSync();
+    if (window.seatsSync) window.seatsSync();
     if (window.mapSync) window.mapSync();
     if (window.adSync) window.adSync();
     if (window.ptestSync) window.ptestSync();
@@ -2177,6 +2198,80 @@
     if (bookEl.classList.contains("open") && bookFor !== shownKey) bookClose();   // class change
   };
   window.bookSync();
+
+  // ===================== 💺 SEATS (2.38.0, Mat 12/3) =====================
+  // The class's concert seating chart in audience view, so students find their chairs. The PDFs stay private in Mat's
+  // Drive; the Daily Slides script (a=seats) sends this class's newest "(flipped)" one through the keyed link. Kept in
+  // memory only (first names: never saved on the board). Drawn with pdf.js (lib/pdfjs, the ViewBoard has no PDF viewer).
+  // Button only when a chart exists for this class; asked when the class starts, then every 10 minutes. Closes at class change.
+  var seatsEl = document.getElementById("seats"), seatsCv = document.getElementById("seatsCanvas"), seatsLoad = document.getElementById("seatsLoad");
+  var seats = {}, seatsFor = null, seatsDrawn = "", seatsLib = null;   // seats[block] = {at, ver, name, bytes} or {at, none}
+  function seatsOk() { return !!settings.closingUrl && shownKey && shownKey !== "welcome" && !shownClub; }
+  function seatsShow() {
+    var c = seats[shownKey], on = seatsOk() && c && c.bytes;
+    document.body.classList.toggle("has-seats", !!on);
+  }
+  function seatsFetch(blk) {
+    var c = seats[blk];
+    if (c && Date.now() - c.at < 10 * 60000) return;
+    seats[blk] = c = c || {}; c.at = Date.now();
+    scoresCall({ a: "seats", block: blk, have: c.ver || "" }).then(function (j) {
+      if (j.none) { seats[blk] = { at: Date.now(), none: true }; }
+      else if (!j.same && j.pdf) {
+        var bin = atob(j.pdf), u = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+        seats[blk] = { at: Date.now(), ver: j.ver, name: j.name || "", bytes: u };
+      }
+      seatsShow();
+    }).catch(function () { c.at = Date.now() - 9 * 60000; });   // try again in a minute
+  }
+  function seatsPdfjs() {
+    if (seatsLib) return seatsLib;
+    seatsLib = new Promise(function (ok, no) {
+      if (window.pdfjsLib) return ok(window.pdfjsLib);
+      var sc = document.createElement("script"); sc.src = "lib/pdfjs/pdf.min.js?v=2.16.105";
+      sc.onload = function () { window.pdfjsLib.GlobalWorkerOptions.workerSrc = "lib/pdfjs/pdf.worker.min.js?v=2.16.105"; ok(window.pdfjsLib); };
+      sc.onerror = function () { seatsLib = null; no(new Error("pdf.js didn't load")); };
+      document.head.appendChild(sc);
+    });
+    return seatsLib;
+  }
+  function seatsDraw() {
+    var c = seats[seatsFor]; if (!c || !c.bytes) return;
+    var key = c.ver + "|" + innerWidth + "x" + innerHeight;
+    if (seatsDrawn === key) { seatsLoad.style.display = "none"; return; }
+    seatsLoad.textContent = "Loading the seating chart…"; seatsLoad.style.display = "flex"; seatsCv.style.visibility = "hidden";
+    seatsPdfjs().then(function (lib) {
+      return lib.getDocument({ data: c.bytes.slice() }).promise;      // pdf.js takes over the buffer it's given
+    }).then(function (doc) { return doc.getPage(1); }).then(function (pg) {
+      if (seatsFor !== shownKey || seats[seatsFor] !== c) return;
+      var v1 = pg.getViewport({ scale: 1 }), fit = Math.min((innerWidth - 24) / v1.width, (innerHeight - 90) / v1.height);
+      var dpr = window.devicePixelRatio || 1, vp = pg.getViewport({ scale: fit * dpr });
+      seatsCv.width = Math.round(vp.width); seatsCv.height = Math.round(vp.height);
+      seatsCv.style.width = Math.round(vp.width / dpr) + "px"; seatsCv.style.height = Math.round(vp.height / dpr) + "px";
+      seatsCv.style.marginTop = "-33px";
+      return pg.render({ canvasContext: seatsCv.getContext("2d"), viewport: vp }).promise.then(function () {
+        seatsDrawn = key; seatsLoad.style.display = "none"; seatsCv.style.visibility = "visible";
+      });
+    }).catch(function (e) { seatsLoad.textContent = "Couldn't show the seating chart (" + (e && e.message || e) + ")"; });
+  }
+  function seatsOpen() {
+    if (!seats[shownKey] || !seats[shownKey].bytes) return;
+    if (seatsFor !== shownKey) seatsDrawn = "";
+    seatsFor = shownKey; seatsEl.classList.add("open"); seatsDraw();
+  }
+  function seatsClose() { seatsEl.classList.remove("open"); }
+  document.getElementById("btnSeats").onclick = seatsOpen;
+  seatsEl.addEventListener("click", seatsClose);           // tap anywhere (incl. ✕ Close)
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") seatsClose(); });
+  window.addEventListener("resize", function () { if (seatsEl.classList.contains("open")) seatsDraw(); });
+  window.seatsSync = function () {
+    if (seatsEl.classList.contains("open") && seatsFor !== shownKey) seatsClose();   // class change
+    if (seatsOk()) seatsFetch(shownKey);
+    seatsShow();
+  };
+  setInterval(function () { if (seatsOk()) seatsFetch(shownKey); }, 60000);
+  window.seatsSync();
 
   // ===================== WORLD MAP =====================
   // map/index.html in a full-screen frame; loaded the first time, then kept (so it opens instantly). Closes at class change.
@@ -3235,6 +3330,9 @@
     voiceKey: voiceKey,
     perc: function (blk, id) { return { state: JSON.parse(JSON.stringify(perc)), today: blk ? percToday(blk, id) : null, streak: blk ? percStreak(blk, id) : 0 }; },
     shown: function () { return shownKey; }, ninja: function () { return shownNinja; }, slideUrl: slideUrl,
+    seats: function () { return { has: document.body.classList.contains("has-seats"), open: seatsEl.classList.contains("open"),
+      drawn: seatsDrawn, cv: [seatsCv.width, seatsCv.height], load: seatsLoad.style.display === "none" ? "" : seatsLoad.textContent,
+      cached: Object.keys(seats).filter(function (b) { return seats[b].bytes; }) }; },
     book: function () { return { has: document.body.classList.contains("has-book"), open: bookEl.classList.contains("open"),
       src: bookFrame.getAttribute("src") || "" }; },
     metro: function () { return { on: metro.on, bpm: mPrefs.bpm, beats: mPrefs.beats, title: rTitle.textContent, delay: +settings.audioDelay || 0,
@@ -3272,7 +3370,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.37.0";
+  var BUILD = "2.38.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {

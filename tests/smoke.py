@@ -7,6 +7,7 @@ Google Slides requests are stubbed so tests run offline.
 Run:  python3 tests/smoke.py            (checks only)
       python3 tests/smoke.py --shots DIR (also saves screenshots)
 """
+import base64
 import http.server
 import socketserver
 import sys
@@ -524,6 +525,62 @@ def main():
         ok = (b0["has"] and not b0["open"] and b1["open"] and b1["src"] == "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/preview"
               and not b2["open"] and not b3["open"])
         print(("PASS" if ok else "FAIL"), f"{'method book viewer':34s}" + ("" if ok else f" {b0} {b1} {b2} {b3}"))
+        failures += 0 if ok else 1
+        ctx.close()
+
+        # 2.38.0 💺 Seats: the class's flipped seating chart from the script (a=seats, base64 PDF, made-up names), drawn with pdf.js;
+        # no chart → no button; same version (have=) → not sent again; closes at class change; never saved on the board
+        def tiny_pdf(label):
+            objs = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+                    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+                    None, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+            st = "BT /F1 40 Tf 100 300 Td (%s) Tj ET" % label
+            objs[3] = "<< /Length %d >>\nstream\n%s\nendstream" % (len(st), st)
+            out, offs = "%PDF-1.4\n", []
+            for i, o in enumerate(objs):
+                offs.append(len(out)); out += "%d 0 obj\n%s\nendobj\n" % (i + 1, o)
+            x = len(out); out += "xref\n0 %d\n0000000000 65535 f \n" % (len(objs) + 1) + "".join("%010d 00000 n \n" % o for o in offs)
+            out += "trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objs) + 1, x)
+            return base64.b64encode(out.encode("latin-1")).decode()
+        seat_calls = []
+        def seats_script(route):
+            q = {k: v[0] for k, v in parse_qs(urlparse(route.request.url).query, keep_blank_values=True).items()}
+            if q.get("a") == "seats":
+                seat_calls.append((q.get("block"), q.get("have", "")))
+                if q.get("block") in ("3rd", "4th"):
+                    body = {"ok": True, "same": True, "ver": "V7", "name": "7th grade (flipped)"} if q.get("have") == "V7" else \
+                           {"ok": True, "ver": "V7", "name": "7th grade (flipped)", "pdf": tiny_pdf("Seat Test A. Sample")}
+                else:
+                    body = {"ok": True, "none": True}
+            else:
+                body = dict(state, ok=True)
+            route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_json.dumps(body))
+        ctx = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
+        ctx.add_init_script(init)
+        ctx.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
+        ctx.route("https://script.google.com/**", seats_script)
+        page = ctx.new_page(); page.clock.install(time="2026-11-06T10:10:00")
+        page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(500)
+        S = lambda: page.evaluate("window.__agendaBoard.seats()")
+        s0 = S(); vis0 = page.is_visible("#btnSeats")
+        page.click("#btnSeats")
+        for _ in range(40):
+            page.wait_for_timeout(100)
+            if S()["drawn"]: break
+        s1 = S()
+        ink = page.evaluate("""(function(){var c=document.getElementById('seatsCanvas'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,n=0;
+          for(var i=0;i<d.length;i+=4) if(d[i]<100) n++; return n;})()""")
+        if shots_dir: page.screenshot(path=str(shots_dir / "seats.png"))
+        page.mouse.click(30, 30); page.wait_for_timeout(100); s2 = S()
+        stored = page.evaluate("JSON.stringify(localStorage).indexOf('Seat Test') >= 0 || JSON.stringify(localStorage).indexOf('JVBER') >= 0")
+        page.click("#btnSeats"); page.wait_for_timeout(200)
+        page.clock.fast_forward("00:15:00"); page.wait_for_timeout(500); s3 = S()                     # 10:25 -> 4th block (same grade)
+        page.clock.fast_forward("01:30:00"); page.wait_for_timeout(500); s4 = S(); vis4 = page.is_visible("#btnSeats")
+        haves = [h for b, h in seat_calls if b == "4th"]
+        ok = (s0["has"] and vis0 and s1["open"] and s1["drawn"].startswith("V7|") and s1["cv"][0] > 1000 and ink > 50
+              and not s2["open"] and not stored and not s3["open"] and haves[:1] == [""] and not s4["has"] and not vis4
+              and ("3rd", "") in seat_calls)
+        print(("PASS" if ok else "FAIL"), f"{'seats: flipped chart per class':34s}" + ("" if ok else f" {s0} {vis0} {s1} {ink} {s2} {stored} {s3} {s4} {vis4} {seat_calls}"))
         failures += 0 if ok else 1
         ctx.close()
 

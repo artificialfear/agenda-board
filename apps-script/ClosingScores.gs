@@ -1,5 +1,5 @@
 /**
- * ClosingScores.gs  v1.15  (Raven Band, 12/1/2026)
+ * ClosingScores.gs  v1.16  (Raven Band, 12/3/2026)
  *
  * Lets the agenda board (the ViewSonic page) put closing rehearsal scores (1-3)
  * into the CLOSING table on each block's Daily Rehearsal slide.
@@ -64,6 +64,11 @@
  *   - v1.14 (Mat 12/1): a=line remembers its answer 3 s instead of 20 s, so the board's big WAITING number keeps up with
  *       a line that moves fast. No new permissions.
  *   - v1.15 (Mat 12/1): a=line remembers its answer 2 s (board 2.36.0 asks every 3 s). No new permissions.
+ *   - v1.16 (Mat 12/3): a=seats&block=[&have=]  that class's concert seating chart for the board's 💺 Seats button: the
+ *       newest PDF in the seating-chart folder (Board Settings "Seating charts folder", link or ID; "off" = none; blank =
+ *       CLOSING.SEATS_FOLDER) whose name says "flipped" (audience view) and the class's grade ("7th grade (flipped).pdf").
+ *       Sent as base64 only through this keyed link (the charts have first names; the files stay private).
+ *       have = the version the board already has → {same:true}. No chart → {none:true}. Drive is already used: no new permissions.
  *
  * Lives in the same Apps Script project as the Daily Slides Code.gs (and NinjaGoals.gs).
  * Nothing in Code.gs needs to change. If saving says doGet is already defined, tell Claude.
@@ -93,6 +98,8 @@ var CLOSING = {
   // Passport start (Mat 11/10): 8th grade finished Book 1; 7th grade through #80; both 6th grade classes through The Dreidel Song
   PASSPORT_START: { '1st': 'all', '3rd': '#80', '4th': '#80', '6th': 'The Dreidel Song', '7th': 'The Dreidel Song' },
   PLAYED_HOUR: 15,
+  SEATS_FOLDER: '10EmjtjI8KZpsS_iUKUlujFYGLbaPSlkg',   // Concert seating chart PDFs (Mat, 12/3: "6th grade band (flipped).pdf"…)
+  SEATS_SETTING: 'Seating charts folder',
   VOICES_ID: '1kAZYFWl3nPqLUzw0Fs0flA5AWpLupmm8',  // agenda-voices.json (private Drive folder; holds student names, never shared)
   ADMIN_ID: '1FZRxwbaoUscTIzidpVT1f7xzz1j1XaJgG6fn67y-yyI',     // Admin - Band Ninja (Pass-Off Log)
   TRACKER_ID: '1SMjkABPZx4e1wHdsZ3aRcmyw17SfEYueodGK_UQICIw',   // Band Ninja Tracker (Pass-Off Line, Pass-Off Targets)
@@ -117,6 +124,11 @@ function doGet(e) {
       return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
     }
     if (p.a === 'voices') return boardVoices_(String(p.have || ''));
+    if (p.a === 'seats') {
+      out = boardSeats_(String(p.block || ''), String(p.have || ''));
+      out.ok = true;
+      return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+    }
     if (p.a === 'config' || p.a === 'stats' || p.a === 'line' || p.a === 'rhythm' || p.a === 'map' || p.a === 'today' || p.a === 'passport') {
       out = p.a === 'config' ? { config: boardSettings_() } :
             p.a === 'map' ? boardCached_('boardMap', 60, boardMap_) :
@@ -212,6 +224,29 @@ function boardVoices_(have) {
   var body = have === ver ? '{"ok":true,"same":true,"ver":"' + ver + '"}'
                           : '{"ok":true,"ver":"' + ver + '","voices":' + f.getBlob().getDataAsString() + '}';
   return ContentService.createTextOutput(body).setMimeType(ContentService.MimeType.JSON);
+}
+
+/** v1.16: the class's flipped (audience-view) seating chart PDF. Newest matching file wins. */
+function boardSeats_(block, have) {
+  if (CLOSING.BLOCKS.indexOf(block) < 0) throw new Error('Unknown block: ' + block);
+  var g = (String(CLOSING.BLOCK_BANDS[block] || '').match(/^(\d+)(st|nd|rd|th)/i) || [])[0];
+  if (!g) return { none: true };
+  var set = String(boardSettings_()[CLOSING.SEATS_SETTING] || '').trim(), id = CLOSING.SEATS_FOLDER;
+  if (/^(off|no|none)$/i.test(set)) return { none: true };
+  if (set) id = (set.match(/folders\/([\w-]{20,})/) || set.match(/[?&]id=([\w-]{20,})/) || set.match(/^([\w-]{20,})$/) || [])[1] || id;
+  var want = new RegExp('(^|[^0-9])' + g + '\\s*grade', 'i'), best = null, bestT = 0;
+  var it = DriveApp.getFolderById(id).getFiles();
+  while (it.hasNext()) {
+    var f = it.next(), n = String(f.getName());
+    if (!/\.pdf$/i.test(n) && String(f.getMimeType()) !== 'application/pdf') continue;
+    if (!/flipped/i.test(n) || !want.test(n)) continue;
+    var t = f.getLastUpdated().getTime();
+    if (!best || t > bestT) { best = f; bestT = t; }
+  }
+  if (!best) return { none: true };
+  var ver = best.getId() + ':' + bestT, name = String(best.getName()).replace(/\.pdf$/i, '');
+  if (have === ver) return { same: true, ver: ver, name: name };
+  return { ver: ver, name: name, pdf: Utilities.base64Encode(best.getBlob().getBytes()) };
 }
 
 function boardSettings_() {
