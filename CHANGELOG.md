@@ -2,6 +2,15 @@
 
 
 
+## 2.38.0 — 2026-12-03 (Mat) — NOT LIVE YET (needs ClosingScores v1.16 deployed first)
+- **💺 Seats button.** During a class, 💺 Seats opens that class's concert seating chart full screen in audience view, so
+  students can find their chairs. Tap anywhere to close; it also closes at class change. The button only shows when there is
+  a chart for that grade: the newest PDF in the seating-chart Drive folder whose name has "flipped" and the grade ("7th grade
+  (flipped).pdf"). Replace a PDF in the folder and the board picks it up within 10 minutes. Board Settings "Seating charts
+  folder" = another folder (link or ID), or "off" to hide the button after the concert.
+- The PDFs stay private: the Daily Slides script sends them through the board's keyed link, and the board keeps them in
+  memory only. Drawn with pdf.js 2.16.105 (legacy build, in lib/pdfjs; the ViewBoard browser has no PDF viewer).
+
 ## 2.37.0 — 2026-12-03 (Mat)
 - **Closing scores → Stage Managers, automatically.** Once everything on the end-of-class scoreboard is answered (all three
   scores and the Percussion Captains ✓/✗, in any order), the scoreboard closes by itself and the Stage Managers check comes
