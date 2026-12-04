@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.38.0 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.39.0 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -34,7 +34,7 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
-## 12/4/2026: seating chart zoom (build 2.39.0, board only)
+## 12/4/2026: seating chart zoom (build 2.39.0, board only; LIVE 12/4 ~7:50 AM)
 - sz {z 1–5, tx, ty, w0, h0, page}; seatsLay places the canvas by left/top/width/height (pan clamped, 40 px past the edge);
   seatsZoomAt keeps the point under the finger; seatsSharp re-renders 0.25 s after zooming into a spare canvas (≤ 4096 px a side).
   Pointer events: 1 finger pans (zoomed), 2 pinch, tap/double-tap; wheel; keys + − Esc. Smoke "seats: zoom, pan, fit" (break-tested).
