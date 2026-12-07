@@ -52,6 +52,19 @@ CASES = [
     ("IF 3rd (regular would be 4th)", "2026-11-10T10:25:00", "3rd"),
     ("IF 7th",                      "2026-11-10T14:20:00", "7th"),
     ("weekend",                     "2026-11-07T10:00:00", "welcome"),
+    # 2.40.0: MAP testing Mon 12/7 – Thu 12/10 2026 (default on): 3rd 9:30, 4th 10:15, 1st 12:05, 6th 1:15, 7th 1:55
+    ("MAP 3rd lead-in",             "2026-12-07T09:28:00", "3rd"),
+    ("MAP 3rd->4th passing",        "2026-12-07T10:15:30", "4th"),
+    ("MAP 4th (regular: welcome)",  "2026-12-07T11:10:00", "welcome"),
+    ("MAP 4th last minute",         "2026-12-07T11:04:30", "4th"),
+    ("MAP 1st",                     "2026-12-07T12:20:00", "1st"),
+    ("MAP after 1st (regular 6th)", "2026-12-07T13:00:00", "welcome"),
+    ("MAP 6th",                     "2026-12-07T13:40:00", "6th"),
+    ("MAP 6th->7th passing",        "2026-12-07T13:55:20", "7th"),
+    ("MAP Tue: no club",            "2026-12-08T09:20:00", "welcome"),
+    ("MAP Tue 3rd agenda, no ninja","2026-12-08T10:00:00", "3rd"),
+    ("MAP Thu 1st",                 "2026-12-10T12:30:00", "1st"),
+    ("after MAP: Fri regular 1st",  "2026-12-11T08:00:00", "1st"),
 ]
 
 SHOTS = {"regular before school", "regular 3rd", "IF 3rd (regular would be 4th)"}
@@ -161,6 +174,47 @@ def main():
         print(("PASS" if ok else "FAIL"), f"{'menu switches: ninja + IF day':34s} on={on} off={off}")
         failures += 0 if ok else 1
         ctx.close()
+
+        # 2.40.0: MAP schedule — Settings toggle off, old saved schedules (no "map"), pack-up 6 min before the end, welcome label
+        def mapctx(t, init=None):
+            c = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
+            c.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
+            if init: c.add_init_script(init)
+            pg = c.new_page(); pg.clock.install(time=t); pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(300)
+            return c, pg
+        ctx, page = mapctx("2026-12-07T12:20:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({mapOn: false}))")
+        off_shown = page.evaluate("window.__agendaBoard.shown()"); off_type = page.evaluate("window.__agendaBoard.dayType(new Date())")
+        ctx.close()
+        old = ("localStorage.setItem('agendaBoard.settings', JSON.stringify({schedules: {regular: [['1st','07:45','08:36'],['3rd','09:29','10:20'],"
+               "['4th','10:21','11:13'],['6th','12:54','13:45'],['7th','13:46','14:30']], 'if': [['1st','07:45','08:25'],['3rd','09:51','10:33'],"
+               "['4th','10:35','11:17'],['6th','12:49','13:37'],['7th','13:39','14:27']]}}))")
+        ctx, page = mapctx("2026-12-07T12:20:00", old); old_shown = page.evaluate("window.__agendaBoard.shown()"); ctx.close()
+        ctx, page = mapctx("2026-12-07T10:08:50")                      # MAP 3rd ends 10:15 -> pack-up 10:09
+        P = lambda: page.evaluate("window.__agendaBoard.pack()")
+        pa = P(); page.clock.fast_forward("00:15"); pb = P()
+        if shots_dir: page.screenshot(path=str(shots_dir / "map_packup.png"))
+        ctx.close()
+        ctx, page = mapctx("2026-12-07T11:50:00")   # after 8th Lunch & Learn (11:15–11:40)
+        date_txt = page.inner_text("#date"); next_txt = page.inner_text("#next")
+        if shots_dir: page.screenshot(path=str(shots_dir / "map_welcome.png"))
+        page.click("#btnMenu"); day_sub = page.inner_text("#daySub"); page.click("#closeMenu")
+        page.click("#btnMenu"); page.click("#openSettings"); page.wait_for_timeout(200)
+        if shots_dir:
+            page.locator("#sMapOn").scroll_into_view_if_needed(); page.screenshot(path=str(shots_dir / "map_settings.png"))
+        form = page.evaluate("[sMapOn.value, sMapStart.value, sMapEnd.value]")
+        page.select_option("#sMapOn", "0"); page.click("#saveSettings"); page.wait_for_timeout(200)
+        saved_off = page.evaluate("JSON.parse(localStorage.getItem('agendaBoard.settings')).mapOn") is False and \
+            page.evaluate("window.__agendaBoard.dayType(new Date())") == "regular"
+        page.select_option("#sMapOn", "1"); page.click("#saveSettings"); page.wait_for_timeout(200)
+        back_on = page.evaluate("window.__agendaBoard.dayType(new Date())") == "map" and \
+            len(page.evaluate("window.__agendaBoard.settings().schedules.map")) == 5
+        ctx.close()
+        ok = (off_shown == "welcome" and off_type == "regular" and old_shown == "1st" and not pa["open"] and pb["open"]
+              and "MAP Testing" in date_txt and "1st Block at 12:05" in next_txt and day_sub == "Off: MAP testing schedule"
+              and form == ["1", "2026-12-07", "2026-12-10"] and saved_off and back_on)
+        print(("PASS" if ok else "FAIL"), "MAP schedule: toggle, old settings, pack-up, labels" + ("" if ok else
+              f" {[off_shown, off_type, old_shown, pa['open'], pb['open'], date_txt, next_txt, day_sub, form, saved_off, back_on]}"))
+        failures += 0 if ok else 1
 
         # Manual override: pick 6th during 3rd block, it should stick until 3rd ends, then go automatic
         ctx = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")

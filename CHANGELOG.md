@@ -2,6 +2,13 @@
 
 
 
+## 2.40.0 — 2026-12-07 (Mat)
+- **MAP testing schedule.** Mon 12/7 – Thu 12/10 the board follows the MAP bell times: 3rd 9:30–10:15, 4th 10:15–11:05,
+  1st 12:05–12:40, 6th 1:15–1:55, 7th 1:55–2:30. Each slide still shows 3 minutes early, and pack-up comes 6 minutes before
+  each class ends (10:09, 10:59, 12:34, 1:49, 2:24), then the closing scoreboard as usual. The welcome screen says "MAP Testing".
+- MAP days replace the IF day (Tuesday 12/8): no Club slide and no automatic Band Ninja slides. ☰ → Band Ninja Day still works.
+- **Settings → MAP testing schedule**: On/Off plus From/Through dates, so it can be reused for the next MAP window.
+
 ## 2.39.0 — 2026-12-04 (Mat)
 - **Zoom on the seating chart.** Pinch, double-tap a spot (double-tap again = whole chart), the mouse wheel, or the new
   − Fit + buttons. Drag to move around while zoomed. The chart is redrawn sharp at each zoom level. Tapping outside the chart

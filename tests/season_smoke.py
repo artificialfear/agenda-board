@@ -167,7 +167,7 @@ def main():
         ctx, pg = slide_board("2026-11-20T10:20:20", {}); c = SL(pg)
         check("slide: passing time = next block's header", c["on"] and c["shown"] == "4th", c); ctx.close()
 
-        ctx, pg = slide_board("2026-12-10T07:43:00", {}); c = SL(pg)
+        ctx, pg = slide_board("2026-12-10T12:03:00", {}); c = SL(pg)
         if shots: pg.wait_for_timeout(2200); pg.screenshot(path=str(shots / "slide_holidays_before_bell.png"))
         check("slide: December = snow + twinkles", c["on"] and c["kinds"] == {"snow": 8, "twinkle": 6}, c); ctx.close()
 
@@ -187,7 +187,7 @@ def main():
         ctx, pg = slide_board("2026-11-20T07:43:00", {"Welcome animation": "Off"}); c = SL(pg)
         check("slide: Welcome animation Off leaves slides on", c["on"] and c["count"] == 10, c); ctx.close()
 
-        ctx, pg = slide_board("2026-12-09T07:43:00", {"Concert dates": CONCERTS}); c = SL(pg)
+        ctx, pg = slide_board("2026-12-09T12:03:00", {"Concert dates": CONCERTS}); c = SL(pg)
         check("slide: concert day = notes + sparkles", c["on"] and c["theme"] == "concert" and c["kinds"] == {"note": 4, "sparkle": 6}, c); ctx.close()
 
         ctx, pg = slide_board("2026-11-24T07:43:00", {}); c = SL(pg)         # IF Tuesday: Band Ninja slide, its own gold line

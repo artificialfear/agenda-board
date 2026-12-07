@@ -1,6 +1,6 @@
 # Agenda Board — handoff
 
-## ▶ START HERE — session summary 11/18/2026 (live: board 2.39.0 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
+## ▶ START HERE — session summary 11/18/2026 (live: board 2.40.0 MAP schedule — see 12/7 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
   AgendaFill.gs, NinjaGoals.gs, Code.gs — Code.gs not in repo); web app deployment AKfycbw9… @16. Daily Rehearsal deck
@@ -33,6 +33,19 @@
 - Untested in class: 2.15–2.30, especially slide jobs card, make-ups, warm-ups, welcome themes on the ViewBoard (emoji/perf).
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
+
+## 12/7/2026: MAP testing schedule (build 2.40.0, board only)
+- Mat sent the MAP schedule (screenshot): 1st 12:05–12:40, 2nd 12:40–1:15, 3rd 9:30–10:15, 4th 10:15–11:05, 6th 1:15–1:55,
+  7th 1:55–2:30; Mon–Thu 12/7–12/10; pack-up 6 min before each end (= packMinutes default); wanted a Settings on/off toggle.
+- settings.mapOn (default true) / mapStart "2026-12-07" / mapEnd "2026-12-10" + schedules.map (time-ordered: 3rd, 4th, 1st, 6th, 7th).
+  isMapDay(d) → dayType "map" on school days in the range; beats the IF day (no Club, ninjaOnIf doesn't fire); the menu's
+  IF/Ninja switches still override for one day (IF off on a MAP day goes back to "map"). fixSettings() adds schedules.map to
+  saved settings that predate it (Object.assign is shallow) and sorts it; called at load, Save, Reset, Import.
+- Welcome "· MAP Testing", menu "Off: MAP testing schedule", testStartUrl uses the day's own schedule.
+- Lunch & Learn untouched: 8th 11:15–11:40 still fits; 7th 12:15–12:35 sits inside MAP 1st Block, so it never shows (waits while
+  a class is on). Season smoke slide cases moved from 7:43 to 12:03 on 12/9–12/10 (those are MAP days now).
+- Tests: smoke.py 12 MAP CASES + "MAP schedule: toggle, old settings, pack-up, labels" (break-checked: isMapDay off, fixSettings off). 93/93.
+- Open: next MAP window → change the dates in Settings (and the times in "map" if the bell schedule differs).
 
 ## 12/4/2026: seating chart zoom (build 2.39.0, board only; LIVE 12/4 ~7:50 AM)
 - sz {z 1–5, tx, ty, w0, h0, page}; seatsLay places the canvas by left/top/width/height (pan clamped, 40 px past the edge);
