@@ -952,6 +952,20 @@
     <input id="sSwitch" type="date">
     <div class="hint">Leave blank to keep the first IF day all year.</div>
 
+    <label class="f" for="sMapOn">MAP testing schedule</label>
+    <select id="sMapOn"><option value="1">On (between these dates)</option><option value="0">Off</option></select>
+    <div class="two">
+      <div>
+        <label class="f" for="sMapStart">From</label>
+        <input id="sMapStart" type="date">
+      </div>
+      <div>
+        <label class="f" for="sMapEnd">Through</label>
+        <input id="sMapEnd" type="date">
+      </div>
+    </div>
+    <div class="hint">On those school days the board uses the MAP bell times (3rd 9:30, 4th 10:15, 1st 12:05, 6th 1:15, 7th 1:55) instead of the regular or IF schedule: no IF/Club time and no automatic Band Ninja slides (the ☰ menu can still turn Band Ninja on). Pack-up comes the usual 6 minutes before each class ends. Times are in "map" under Schedules and slides.</div>
+
     <div class="two">
       <div>
         <label class="f" for="sLead">Show agenda early (minutes)</label>
@@ -1037,6 +1051,9 @@
     ifDay: 2,            // Tuesday (fall 2026)
     ifDayLater: 4,       // Thursday (next semester)
     switchDate: "",      // set when semester 2 starts, e.g. 2027-01-06
+    mapOn: true,         // 2.40.0: MAP testing schedule on its dates (Settings toggle)
+    mapStart: "2026-12-07",
+    mapEnd: "2026-12-10",
     leadMinutes: 3,
     refreshMinutes: 5,
     theme: "dark",
@@ -1076,6 +1093,14 @@
         ["4th", "10:35", "11:17"],
         ["6th", "12:49", "13:37"],
         ["7th", "13:39", "14:27"]
+      ],
+      // 2.40.0: MAP testing (winter 2026). In time order: 3rd and 4th come before 1st.
+      map: [
+        ["3rd", "09:30", "10:15"],
+        ["4th", "10:15", "11:05"],
+        ["1st", "12:05", "12:40"],
+        ["6th", "13:15", "13:55"],
+        ["7th", "13:55", "14:30"]
       ]
     }
   };
@@ -1097,6 +1122,12 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
   var settings = Object.assign(clone(DEFAULTS), load(STORE_KEY) || {});
+  // Saved settings carry their own "schedules" object (older boards have no MAP list in it): add the default.
+  function fixSettings() {
+    if (!settings.schedules || typeof settings.schedules !== "object") settings.schedules = clone(DEFAULTS.schedules);
+    if (!Array.isArray(settings.schedules.map) || !settings.schedules.map.length) settings.schedules.map = clone(DEFAULTS.schedules.map);
+    settings.schedules.map.sort(function (a, b) { return mins(a[1]) - mins(b[1]); });
+  }
 
   // ===================== TIME HELPERS =====================
   // Test mode: ?test=2026-11-09T08:29:30&speed=5 makes the board act as if it were that time,
@@ -1123,17 +1154,27 @@
     return h + ":" + String(mm).padStart(2, "0") + " " + ap;
   }
 
+  fixSettings();
+
   function currentIfDay(d) {
     if (settings.switchDate && ymd(d) >= settings.switchDate) return +settings.ifDayLater;
     return +settings.ifDay;
   }
 
-  // "regular" | "if" | "weekend"
+  // 2.40.0: MAP testing days = school days from mapStart to mapEnd while the Settings toggle is on.
+  function isMapDay(d) {
+    var dow = d.getDay(), t = ymd(d);
+    if (!settings.mapOn || !settings.mapStart || dow === 0 || dow === 6) return false;
+    return t >= settings.mapStart && t <= (settings.mapEnd || settings.mapStart);
+  }
+
+  // "regular" | "if" | "map" | "weekend"
   function dayType(d) {
     var forced = load(DAYTYPE_KEY);
     if (forced && forced.date === ymd(d)) return forced.type;
     var dow = d.getDay();
     if (dow === 0 || dow === 6) return settings.weekend === "regular" ? "regular" : "weekend";
+    if (isMapDay(d)) return "map";                                     // beats the IF day (no IF/Club time during MAP)
     return dow === currentIfDay(d) ? "if" : "regular";
   }
 
@@ -1306,7 +1347,7 @@
       h12 + ":" + String(m).padStart(2, "0") + '<span class="ampm">' + ap + "</span>";
     document.getElementById("date").textContent =
       d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }) +
-      (isNinja(d) ? "  ·  Band Ninja Day" : st.type === "if" ? "  ·  IF Day" : "");
+      (isNinja(d) ? "  ·  Band Ninja Day" : st.type === "if" ? "  ·  IF Day" : st.type === "map" ? "  ·  MAP Testing" : "");
     var nextEl = document.getElementById("next");
     if (st.type === "weekend") nextEl.textContent = "";
     else if (st.next) nextEl.textContent = "Next up: " + blockLabel(st.next[0]) + " at " + fmt12(st.next[1]);
@@ -1340,7 +1381,7 @@
     var d = now(), t = dayType(d), ifOn = t === "if", nOn = isNinja(d);
     document.getElementById("dayToggle").setAttribute("aria-checked", ifOn ? "true" : "false");
     document.getElementById("daySub").textContent =
-      ifOn ? "On: IF schedule today" : t === "weekend" ? "Off: weekend" : "Off: regular schedule";
+      ifOn ? "On: IF schedule today" : t === "weekend" ? "Off: weekend" : t === "map" ? "Off: MAP testing schedule" : "Off: regular schedule";
     document.getElementById("ninjaToggle").setAttribute("aria-checked", nOn ? "true" : "false");
     document.getElementById("ninjaSub").textContent =
       nOn ? "On: Band Ninja slides today" : "Off: agenda slides";
@@ -1357,7 +1398,7 @@
   badge.onclick = function () { setOverride("auto"); };
   document.getElementById("dayToggle").onclick = function () {
     var d = now(), t = dayType(d);
-    save(DAYTYPE_KEY, { date: ymd(d), type: t === "if" ? "regular" : "if" });
+    save(DAYTYPE_KEY, { date: ymd(d), type: t === "if" ? (isMapDay(d) ? "map" : "regular") : "if" });
     save(OVERRIDE_KEY, null);
     render(true); paintToggles();
   };
@@ -1401,6 +1442,9 @@
     document.getElementById("sIfDay").value = String(settings.ifDay);
     document.getElementById("sIfDay2").value = String(settings.ifDayLater);
     document.getElementById("sSwitch").value = settings.switchDate || "";
+    document.getElementById("sMapOn").value = settings.mapOn ? "1" : "0";
+    document.getElementById("sMapStart").value = settings.mapStart || "";
+    document.getElementById("sMapEnd").value = settings.mapEnd || "";
     document.getElementById("sLead").value = settings.leadMinutes;
     document.getElementById("sRefresh").value = settings.refreshMinutes;
     document.getElementById("sTheme").value = settings.theme;
@@ -1435,6 +1479,9 @@
     settings.ifDay = +document.getElementById("sIfDay").value;
     settings.ifDayLater = +document.getElementById("sIfDay2").value;
     settings.switchDate = document.getElementById("sSwitch").value || "";
+    settings.mapOn = document.getElementById("sMapOn").value === "1";
+    settings.mapStart = document.getElementById("sMapStart").value || "";
+    settings.mapEnd = document.getElementById("sMapEnd").value || settings.mapStart;
     settings.leadMinutes = Math.max(0, Math.min(20, +document.getElementById("sLead").value || 0));
     settings.refreshMinutes = Math.max(1, Math.min(60, +document.getElementById("sRefresh").value || 5));
     settings.theme = document.getElementById("sTheme").value;
@@ -1448,13 +1495,14 @@
     settings.packMinutes = pm === "" ? 0 : Math.max(0, Math.min(20, Math.round(+pm) || 0));
     settings.blocks = parsed.blocks;
     settings.schedules = parsed.schedules;
+    fixSettings();
     save(STORE_KEY, settings);
     applyTheme(); render(true);
     statusMsg("Saved.");
   };
   document.getElementById("resetSettings").onclick = function () {
     if (!confirm("Reset all settings on this device to the defaults?")) return;
-    settings = clone(DEFAULTS); save(STORE_KEY, null); fillSettings(); applyTheme(); render(true);
+    settings = clone(DEFAULTS); fixSettings(); save(STORE_KEY, null); fillSettings(); applyTheme(); render(true);
     statusMsg("Back to defaults.");
   };
   document.getElementById("exportSettings").onclick = function () {
@@ -1466,7 +1514,7 @@
   document.getElementById("importSettings").onclick = function () {
     var txt = prompt("Paste exported settings:");
     if (!txt) return;
-    try { settings = Object.assign(clone(DEFAULTS), JSON.parse(txt)); save(STORE_KEY, settings);
+    try { settings = Object.assign(clone(DEFAULTS), JSON.parse(txt)); fixSettings(); save(STORE_KEY, settings);
       fillSettings(); applyTheme(); render(true); statusMsg("Imported."); }
     catch (e) { statusMsg("That didn't look like exported settings. Nothing changed."); }
   };
@@ -3386,7 +3434,7 @@
     // Today if it's a school day, else next Monday; the block on screen (or in session, or 1st Block).
     var d = new Date(); d.setHours(12, 0, 0, 0);
     while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
-    var type = dayType(d) === "if" ? "if" : "regular";
+    var type = dayType(d) === "weekend" ? "regular" : dayType(d);
     var list = settings.schedules[type] || [];
     var pick = list.filter(function (b) { return b[0] === shownKey; })[0] || list[0];
     var lead = Math.max(+settings.packMinutes || 0, +settings.scoreMinutes || 0, 1) * 60 + 15;   // 15 s before pack-up
@@ -3465,7 +3513,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.39.0";
+  var BUILD = "2.40.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
