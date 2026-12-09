@@ -2,6 +2,17 @@
 
 
 
+## Concert display 1.0 — 2026-12-09 (Mat)
+- **New page: stage.html** (artificialfear.github.io/agenda-board/stage.html) for the portable ViewBoard at concerts, in the
+  Winterlude poster colors with the poster snowflake. Runs by itself: before 6:00 PM a pre-show loop (title card with a
+  countdown, tonight's program band by band, phones/applause reminders, thanks to our guest); from 6:00 PM concert scenery
+  (northern lights, growing snow crystals, the turning poster snowflake) with no titles. Once loaded it needs no internet.
+- **Manual backup.** Next/Back step through Up next cards (band name + its pieces) and Now playing cards (title + composer;
+  after 40 s it slides to the bottom of the screen). Works from a presenter clicker or keyboard (→/PageDown next, ←/PageUp back,
+  B or . = scenery only, A = Auto, End = Thank you), from the bar that appears when the board is touched (Program list jumps
+  to any piece), or from a phone: **stage-remote.html** with the 4-letter code shown in that bar.
+- Edit the CONCERT block at the top of tools/stage/stage.src.html for the next concert, then run tools/stage/build_stage.py.
+
 ## 2.41.0 — 2026-12-09 (Mat)
 - **Concert Day screen.** On a date in Board Settings "Concert dates", every band class sees a Concert Day screen instead of
   its agenda slide, all class long: tonight's arrive/perform times for every band (this class's band in gold with "YOU"),
