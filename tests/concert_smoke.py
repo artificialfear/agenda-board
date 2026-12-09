@@ -23,6 +23,18 @@ CFG = {
 }
 
 
+
+# 2.42.0: these buttons live in the More panel now. avail() = the tool is offered today (shown in the panel);
+# more_click() opens More, then taps it, like Mat would.
+def avail(pg, sel):
+    return pg.evaluate("(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; })", sel)
+
+
+def more_click(pg, sel):
+    if not pg.evaluate("document.getElementById('moreSheet').classList.contains('open')"):
+        pg.click("#btnMore")
+    pg.click(sel)
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k): super().__init__(*a, directory=str(ROOT), **k)
     def log_message(self, *a): pass
@@ -72,12 +84,12 @@ def main():
         check("title from Concert dates row", "Winterlude: Winter Band Concert" in s["text"])
         check("button says Agenda", "Agenda" in s["btn"] and vis(pg, "#btnConcert"), s["btn"])
         if shots: pg.screenshot(path=str(shots / "concert_3rd.png"))
-        pg.click("#btnConcert"); pg.wait_for_timeout(200); s = st(pg)
+        more_click(pg, "#btnConcert"); pg.wait_for_timeout(200); s = st(pg)
         check("📋 Agenda flips to the slide", not s["open"] and "Concert" in s["btn"] and vis(pg, "#btnConcert"), s)
         if shots: pg.screenshot(path=str(shots / "concert_flipped.png"))
-        pg.click("#btnConcert"); pg.wait_for_timeout(200)
+        more_click(pg, "#btnConcert"); pg.wait_for_timeout(200)
         check("🎺 Concert brings it back", st(pg)["open"])
-        pg.click("#btnConcert"); pg.wait_for_timeout(200)
+        more_click(pg, "#btnConcert"); pg.wait_for_timeout(200)
         pg.clock.fast_forward("40:00"); pg.wait_for_timeout(600)       # 10:15+ → 4th Block
         s = st(pg)
         check("next class starts on the Concert Day screen", s["open"] and pg.evaluate("window.__agendaBoard.shown()") == "4th", s)

@@ -2,6 +2,13 @@
 
 
 
+## 2.42.0 — 2026-12-09 (Mat)
+- **Tidier buttons.** The bottom-left row is now just **⏱ Timer · ♪ Rhythm · More**. **More** opens a panel with everything
+  else, grouped: Class (Closing, Jobs, Seats, Agenda/Concert), Music (Book, Articulation, Map), Club (the club links on the
+  Club slide). Only the tools that apply right now show; picking one closes the panel (so does tapping elsewhere or 20 s).
+- **Always tappable.** The row now sits on top of every pop-up (closing scores, pack-up, book, map, seats), so it never gets
+  stuck underneath. A gold dot on More = today's songs are on the map. Closing and the other tools stay in More during warm-ups.
+
 ## Concert display 1.2.0 — 2026-12-09 (Mat)
 - **Welcome button** (board bar and phone remote): holds the welcome title card on screen, no loop, until you pick
   something else. The countdown keeps running on it.
