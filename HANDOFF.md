@@ -57,6 +57,15 @@
 - 1.0.1: Mat saw WINTERLUDE clipped in full screen (title was 15.5vmin + 62vmin flake = only ~24 px spare at 16:9, clipped at
   16:10). Now 13.5vmin/54vmin and card > .inner > .fit; fitCard() scales .fit to fit 90% x 84% of the screen (on show, resize,
   fonts.ready). Test: "every card fits" at 1920x1080, 1366x768, 1280x800, 1024x768, 4K (every pre-show card + every item).
+- 1.1.0 (Mat 8:22–8:24): remote stuck on "Connecting to CZWS" with the phone on cell data and the board on school Wi-Fi (both
+  online; the board's code showed, so the board reached 0.peerjs.com). Cause (likely): PeerJS's TURN relays are only on port
+  3478 and the school firewall blocks them, so the WebRTC link never opens and PeerJS raises no error. Fix: stagerelay.js =
+  second route over HTTPS via ntfy.sh (board EventSource on <topic>-c, phone on <topic>-s; topic = ravenband-stage-v1-wl7q-
+  <code>-c/s). Board always listens on both; relayUsed → it also posts state to the relay. Phone: relay + PeerJS in parallel,
+  command goes direct if open else relay; ids dedupe; direct dial gives up after 12 s and retries every 30 s. Unverified:
+  whether the school web filter allows ntfy.sh (couldn't reach it from the build environment). Test: relay-only remote
+  (?nopeer=1). Mat also asked for "much larger" text: fitCard now scales every card UP to 92% x 82% (max 2.2x); settled Now
+  Playing fits a 28%-high strip at the bottom; Up next pieces stacked; Now playing kicker split (band name under composer).
 - Open: confirm on the real portable board (fonts/perf on the old Chrome, full screen, sleep timer). Spring concert: edit CONCERT.
 
 ## 12/9/2026: Concert Day screen (build 2.41.0, board only; concert was that night)

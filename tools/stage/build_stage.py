@@ -26,6 +26,7 @@ def main():
         ("/*INLINE-FONTS*/", fonts),
         ("/*INLINE-FLAKE*/", "data:image/webp;base64," + b64("assets/winterlude-flake.webp")),
         ("/*INLINE-PTNET*/", (ROOT / "ptnet.js").read_text(encoding="utf-8")),
+        ("/*INLINE-RELAY*/", (ROOT / "stagerelay.js").read_text(encoding="utf-8")),
     ):
         assert s.count(marker) == 1, marker
         s = s.replace(marker, value)
