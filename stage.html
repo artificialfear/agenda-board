@@ -77,10 +77,10 @@ body.idle { cursor: none; }
 .title .flake { width: 54vmin; height: 54vmin; flex: none; animation: spin 300s linear infinite; }
 
 /* program card */
-.prog table { border-collapse: collapse; margin: 3vmin auto 0; font-size: 4.2vmin; }
-.prog td { padding: .9vmin 1.6vmin; text-align: left; white-space: nowrap; }
-.prog td.c { text-align: right; color: var(--ice); font-weight: 300; padding-left: 6vmin; }
-.prog tr.sub td { padding-top: 3vmin; font-size: 3vmin; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); font-weight: 500; text-align: center; }
+.prog table { border-collapse: collapse; margin: 1.6vmin auto 0; font-size: 4.2vmin; }
+.prog td { padding: .45vmin 1.6vmin; text-align: left; white-space: nowrap; }
+.prog td.c { text-align: right; color: var(--ice); font-weight: 400; padding-left: 6vmin; }
+.prog tr.sub td { padding-top: 2vmin; font-size: 3vmin; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); font-weight: 500; text-align: center; }
 
 /* etiquette card */
 .etq ul { list-style: none; margin: 3.6vmin 0 0; padding: 0; text-align: left; display: inline-block; }
@@ -89,13 +89,15 @@ body.idle { cursor: none; }
 
 /* now playing / up next */
 .now .big { font-size: 11.5vmin; }
-.now .comp { font-weight: 300; font-size: 5.4vmin; color: var(--gold); }
-.now.settled .inner { transform: translateY(27vh) scale(.6); }
+.now .comp { font-weight: 400; font-size: 5.4vmin; color: var(--gold); }
+.now .band { margin-top: 1.4vmin; font-weight: 400; font-size: 3.6vmin; color: var(--ice2); }
+.now.settled .inner { transform: translateY(31vh); }
+.now.settled .fit { transition: transform 2.2s ease; }
 .now.settled .veil { opacity: 0; transition: opacity 2.2s ease; }
-.next .line { margin-top: 3vmin; }
-.next .pieces { margin-top: 3.4vmin; font-size: 3.7vmin; font-weight: 400; color: var(--ice2); line-height: 1.5; }
-.next .pieces span { white-space: nowrap; }
-.next .pieces em { font-style: normal; color: var(--gold); padding: 0 .8vmin; }
+.next .line { margin-top: 2vmin; font-size: 3.6vmin; }
+.next .pieces { margin-top: 2.2vmin; font-size: 4.6vmin; font-weight: 400; color: var(--ice2); line-height: 1.35; }
+.next .pieces span { display: block; white-space: nowrap; }
+.next .pieces em { display: none; }
 .next .inner { max-width: 84vw; }
 
 /* thank-you card */
@@ -107,7 +109,7 @@ body.idle { cursor: none; }
   transition: opacity 2s ease; text-transform: uppercase; pointer-events: none; }
 #mark span { color: var(--ice2); font-weight: 300; letter-spacing: .12em; text-transform: none; margin-left: 1.6vmin; }
 #mark.on { opacity: .85; }
-#foot { position: fixed; left: 0; right: 0; bottom: 3vmin; text-align: center; font-size: 3.4vmin; font-weight: 500; opacity: 0;
+#foot { position: fixed; left: 0; right: 0; bottom: 2.4vmin; text-align: center; font-size: 4.4vmin; font-weight: 500; opacity: 0;
   transition: opacity 1.4s ease; pointer-events: none; }
 #foot.on { opacity: 1; }
 #foot b { color: var(--gold); font-weight: 600; }
@@ -281,6 +283,43 @@ window.PTNET = (function () {
   return { PREFIX: PREFIX, FAKE: FAKE, ready: ready, qrReady: qrReady, qrSvg: qrSvg, newCode: newCode, makePeer: makePeer };
 })();
 
+/* Concert display remote, second route (Mat 12/9): plain HTTPS through ntfy.sh, for when the phone and the board can't
+   reach each other over PeerJS/WebRTC (phone on cell data + school firewall blocking the TURN relay on port 3478).
+   Board listens on <topic>-c (commands) and posts the state to <topic>-s; the phone does the opposite.
+   ?peerfake=1 = BroadcastChannel stand-in for tests (no internet). Messages are small JSON strings (< 4 KB). */
+window.STAGERELAY = (function () {
+  "use strict";
+  var FAKE = /[?&]peerfake=1\b/.test(location.search);
+  var HOST = "https://ntfy.sh/";
+  var SALT = "wl7q";                                   // keeps the topic from being just a 4-letter word
+  function topic(code, kind) { return "ravenband-stage-v1-" + SALT + "-" + String(code).toLowerCase() + "-" + kind; }
+
+  // subscribe: cb(obj) for every JSON message; onState("open"|"error") for the connection
+  function sub(code, kind, cb, onState) {
+    var t = topic(code, kind);
+    if (FAKE) {
+      var bc = new BroadcastChannel("relayfake-" + t);
+      bc.onmessage = function (e) { try { cb(JSON.parse(e.data)); } catch (x) {} };
+      setTimeout(function () { onState && onState("open"); }, 5);
+      return { close: function () { bc.close(); } };
+    }
+    if (!window.EventSource) { onState && onState("error"); return { close: function () {} }; }
+    var es = new EventSource(HOST + t + "/sse");
+    es.onopen = function () { onState && onState("open"); };
+    es.onerror = function () { onState && onState("error"); };          // EventSource keeps retrying on its own
+    es.onmessage = function (e) {
+      try { var m = JSON.parse(e.data); if (m && m.event === "message" && m.message) cb(JSON.parse(m.message)); } catch (x) {}
+    };
+    return { close: function () { es.close(); } };
+  }
+  function pub(code, kind, obj) {
+    var t = topic(code, kind), body = JSON.stringify(obj);
+    if (FAKE) { var bc = new BroadcastChannel("relayfake-" + t); bc.postMessage(body); bc.close(); return; }
+    try { fetch(HOST + t, { method: "POST", body: body, cache: "no-store" }).catch(function () {}); } catch (e) {}
+  }
+  return { sub: sub, pub: pub, FAKE: FAKE };
+})();
+
 </script>
 <script>
 (function () {
@@ -404,8 +443,8 @@ window.PTNET = (function () {
   }
   function cardPiece(bi, pi) {
     var b = CONCERT.bands[bi], p = b.pieces[pi];
-    return { key: "piece" + bi + "-" + pi, cls: "now", html: "<div class='ts'><div class='kicker'>Now playing &middot; " + esc(b.name) +
-      "</div><div class='big'>" + esc(p[0]) + "</div><div class='comp'>" + esc(p[1]) + "</div></div>" };
+    return { key: "piece" + bi + "-" + pi, cls: "now", html: "<div class='ts'><div class='kicker gold'>Now playing</div><div class='big'>" + esc(p[0]) +
+      "</div><div class='comp'>" + esc(p[1]) + "</div><div class='band'>" + esc(b.name) + "</div></div>" };
   }
   function cardThanks() {
     var t = CONCERT.thanks;
@@ -451,17 +490,22 @@ window.PTNET = (function () {
     void el.offsetWidth;
     el.classList.add("on");
     curEl = el;
-    if (c.cls === "now") settleTimer = setTimeout(function () { if (curEl === el) el.classList.add("settled"); }, SETTLE_MS);
+    if (c.cls === "now") settleTimer = setTimeout(function () { if (curEl === el) { el.classList.add("settled"); fitCard(el); } }, SETTLE_MS);
   }
 
-  // shrink a card that doesn't fit inside 90% x 84% of the screen (never grow it)
+  // scale a card's text to fill FILL_W x FILL_H of the screen (Mat 12/9: readable from the back of the gym);
+  // a settled Now Playing card fits a strip at the bottom instead
+  var FILL_W = .92, FILL_H = .82, SETTLED_H = .28, MAX_GROW = 2.2;
   function fitCard(el) {
     var f = el && el.querySelector(".fit");
     if (!f) return;
-    f.style.transform = "";
+    var keep = f.style.transition;
+    f.style.transition = "none"; f.style.transform = "";
     var w = Math.max(f.scrollWidth, f.offsetWidth), h = Math.max(f.scrollHeight, f.offsetHeight);
-    var k = Math.min(1, window.innerWidth * .9 / Math.max(1, w), window.innerHeight * .84 / Math.max(1, h));
-    if (k < 1) f.style.transform = "scale(" + k.toFixed(3) + ")";
+    f.style.transition = keep;
+    var settled = el.classList.contains("settled");
+    var k = Math.min(MAX_GROW, window.innerWidth * FILL_W / Math.max(1, w), window.innerHeight * (settled ? SETTLED_H : FILL_H) / Math.max(1, h));
+    f.style.transform = "scale(" + k.toFixed(3) + ")";
   }
   window.addEventListener("resize", function () { Array.prototype.forEach.call(document.querySelectorAll(".card"), fitCard); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (curEl) fitCard(curEl); });
@@ -828,7 +872,18 @@ window.PTNET = (function () {
   }
 
   // ======================= PHONE REMOTE (PeerJS, only if the network allows) =======================
-  var conns = [], peer = null, code = null, netState = "off";
+  // Two routes, both always on: PeerJS (direct/WebRTC) and STAGERELAY (ntfy.sh over plain HTTPS, gets through firewalls
+  // that block WebRTC, e.g. phone on cell data). The code is the same for both and is kept in localStorage.
+  var conns = [], peer = null, netState = "off", relay = null, relayState = "off", relayUsed = false, seen = {};
+  var NOREMOTE = /[?&]noremote=1\b/.test(location.search);
+  function newCode() {
+    if (window.PTNET) return PTNET.newCode();
+    var A = "ABCDEFGHJKLMNPQRSTUVWXYZ", c = "";
+    for (var i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)];
+    return c;
+  }
+  var code = load(CODE_KEY) || newCode();
+  save(CODE_KEY, code);
   function stateMsg() {
     return { t: "state", mode: st.mode, idx: st.idx, clear: st.clear, scene: st.scene, phase: view.phase,
       items: ITEMS.map(function (it) { return { k: it.k, label: it.label, band: it.b != null ? CONCERT.bands[it.b].name : "" }; }),
@@ -837,38 +892,54 @@ window.PTNET = (function () {
   function broadcast() {
     var m = null;
     conns.forEach(function (c) { if (c.open) { try { c.send(m || (m = stateMsg())); } catch (e) {} } });
+    if (relayUsed && relay && window.STAGERELAY) STAGERELAY.pub(code, "s", m || (m = stateMsg()));
   }
+  function remoteUp() { return netState === "on" || relayState === "open"; }
   function paintRemote() {
     var url = location.href.replace(/[^\/]*([?#].*)?$/, "") + "stage-remote.html";
     var chip = $("codeChip"), box = $("remoteBox");
-    if (netState === "on") {
-      chip.innerHTML = "Phone remote code: <b>" + code + "</b>" + (conns.length ? " &middot; " + conns.length + " connected" : "");
+    if (NOREMOTE) { chip.textContent = ""; box.innerHTML = ""; return; }
+    if (remoteUp()) {
+      var how = (netState === "on" ? "direct" : "") + (netState === "on" && relayState === "open" ? " + " : "") + (relayState === "open" ? "web relay" : "");
+      chip.innerHTML = "Phone remote code: <b>" + code + "</b>" + (conns.length ? " &middot; " + conns.length + " direct" : "") + (relayUsed ? " &middot; relay in use" : "");
       var qr = window.PTNET && PTNET.qrSvg ? PTNET.qrSvg(url + "?c=" + code) : "";
       box.innerHTML = (qr ? "<div class='qr'>" + qr + "</div>" : "") + "<div><p>Phone remote: scan, or open<br>" + esc(url.replace(/^https?:\/\//, "")) +
-        "</p><p>Code <b>" + code + "</b></p></div>";
+        "</p><p>Code <b>" + code + "</b></p><p style='font-size:1.8vmin'>Ready: " + how + "</p></div>";
     } else {
-      chip.textContent = netState === "wait" ? "Phone remote: connecting..." : "Phone remote: not available (no internet) - touch / clicker still work";
+      chip.textContent = netState === "wait" || relayState === "wait" ? "Phone remote: connecting..." : "Phone remote: not available (no internet) - touch / clicker still work";
       box.innerHTML = "<div><p>" + esc(chip.textContent) + "</p></div>";
     }
   }
+  function onRemoteMsg(d, reply) {
+    if (!d || typeof d !== "object") return;
+    if (d.id) { if (seen[d.id]) return; seen[d.id] = 1; }
+    if (d.t === "cmd") cmd(d.c, d.arg);
+    if (d.t === "cmd" || d.t === "hello") reply();
+  }
+  function startRelay() {
+    if (NOREMOTE || !window.STAGERELAY) return;
+    if (relay) relay.close();
+    var myCode = code;
+    relayState = "wait"; paintRemote();
+    relay = STAGERELAY.sub(myCode, "c", function (d) {
+      if (myCode !== code) return;
+      if (!relayUsed) { relayUsed = true; paintRemote(); }
+      onRemoteMsg(d, function () { STAGERELAY.pub(code, "s", stateMsg()); });
+    }, function (state) { relayState = state === "open" ? "open" : "wait"; paintRemote(); });
+  }
   function startNet() {
-    if (!window.PTNET || /[?&]noremote=1\b/.test(location.search)) { netState = "off"; paintRemote(); return; }
+    if (!window.PTNET || NOREMOTE) { netState = "off"; paintRemote(); return; }
     netState = "wait"; paintRemote();
     PTNET.ready(function (ok) {
       if (!ok) { netState = "off"; paintRemote(); setTimeout(startNet, 30000); return; }
       PTNET.qrReady(function () { paintRemote(); });
-      code = load(CODE_KEY) || PTNET.newCode();
       var p;
       try { p = PTNET.makePeer(REMOTE_PREFIX + code); } catch (e) { netState = "off"; paintRemote(); setTimeout(startNet, 30000); return; }
       peer = p;
-      p.on("open", function () { save(CODE_KEY, code); netState = "on"; paintRemote(); });
+      p.on("open", function () { netState = "on"; paintRemote(); });
       p.on("connection", function (c) {
         c.on("open", function () { conns.push(c); paintRemote(); try { c.send(stateMsg()); } catch (e) {} });
-        c.on("data", function (d) {
-          if (!d || typeof d !== "object") return;
-          if (d.t === "cmd") cmd(d.c, d.arg);
-          if (d.t === "cmd" || d.t === "hello") { try { c.send(stateMsg()); } catch (e) {} }
-        });
+        c.on("data", function (d) { onRemoteMsg(d, function () { try { c.send(stateMsg()); } catch (e) {} }); });
         c.on("close", function () { conns = conns.filter(function (x) { return x !== c; }); paintRemote(); });
         c.on("error", function () {});
       });
@@ -879,7 +950,7 @@ window.PTNET = (function () {
         try { p.destroy(); } catch (e) {}
         if (peer !== p) return;
         peer = null; conns = [];
-        if (type === "unavailable-id") save(CODE_KEY, PTNET.newCode());   // code taken (another tab?): pick a new one
+        if (type === "unavailable-id") { code = newCode(); save(CODE_KEY, code); startRelay(); }  // code taken: new code on both routes
         netState = "off"; paintRemote();
         setTimeout(startNet, type === "unavailable-id" ? 500 : 20000);
       });
@@ -893,8 +964,11 @@ window.PTNET = (function () {
   setInterval(render, 500);
   requestAnimationFrame(frame);
   setTimeout(startNet, 800);
+  setTimeout(startRelay, 600);
+  window.__stageFit = fitCard;
   window.__stage = { cmd: cmd, st: st, items: ITEMS, view: function () { return view; }, curKey: function () { return curKey; },
-    net: function () { return { state: netState, code: code, conns: conns.length }; },
+    net: function () { return { state: netState, relay: relayState, relayUsed: relayUsed, code: code, conns: conns.length }; },
+    fit: fitCard,
     preshowTo: function (key) { var i = PRESHOW_ORDER.indexOf(key); if (i >= 0) { pre.i = i; pre.until = Date.now() + PRESHOW_SECS[key] * 1000; render(); } } };
 })();
 </script>

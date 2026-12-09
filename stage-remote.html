@@ -73,6 +73,7 @@
   </div>
 </main>
 <script src="ptnet.js"></script>
+<script src="stagerelay.js"></script>
 <script>
 (function () {
   "use strict";
@@ -83,9 +84,18 @@
   var peer = null, conn = null, code = null, S = null, listKey = "";
 
   function setConn(cls, text) { var c = $("conn"); c.className = "conn " + cls; c.lastChild.textContent = text; }
+  // Commands go direct (PeerJS) when that link is open, otherwise through the web relay (STAGERELAY / ntfy.sh).
+  var relay = null, relayOk = false, cmdN = 0;
+  function cid() { return Date.now().toString(36) + "-" + (++cmdN) + "-" + Math.random().toString(36).slice(2, 6); }
   function send(c, arg) {
-    if (conn && conn.open) { try { conn.send({ t: "cmd", c: c, arg: arg }); } catch (e) {} }
-    else setConn("err", "Not connected - retrying");
+    var m = { t: "cmd", c: c, arg: arg, id: cid() };
+    if (conn && conn.open) { try { conn.send(m); return; } catch (e) {} }
+    if (relay) { STAGERELAY.pub(code, "c", m); return; }
+    setConn("err", "Not connected - retrying");
+  }
+  function connStatus() {
+    if (conn && conn.open) setConn("ok", "Connected to " + code);
+    else if (relayOk) setConn("ok", "Connected to " + code + " (web relay)");
   }
   $("prev").onclick = function () { send("prev"); };
   $("next").onclick = function () { send("next"); };
@@ -127,16 +137,35 @@
     });
   }
 
+  function gotState(d) {
+    if (!d || d.t !== "state") return;
+    S = d; $("join").classList.add("hide"); $("app").classList.remove("hide"); paint();
+  }
+  function startRelay() {
+    if (!window.STAGERELAY || relay) return;
+    relay = STAGERELAY.sub(code, "s", function (d) {
+      if (d && d.t === "state") { if (!relayOk) { relayOk = true; connStatus(); } gotState(d); }
+    }, function (state) {
+      if (state === "open") STAGERELAY.pub(code, "c", { t: "hello", id: cid() });   // ask the board for its state
+    });
+    // keep asking until the board answers (it may not have been listening yet)
+    var tries = 0, again = setInterval(function () {
+      if (relayOk || (conn && conn.open) || ++tries > 20) { clearInterval(again); return; }
+      STAGERELAY.pub(code, "c", { t: "hello", id: cid() });
+    }, 4000);
+  }
   function connect() {
     if (!code) return;
-    setConn("wait", "Connecting to " + code + "...");
+    setConn("wait", "Looking for board " + code + "...");
+    startRelay();
+    if (!window.PTNET || /[?&]nopeer=1\b/.test(location.search)) return;     // nopeer: relay only (tests)
     PTNET.ready(function (ok) {
-      if (!ok) { setConn("err", "Couldn't load (no internet?)"); setTimeout(connect, 5000); return; }
+      if (!ok) { setTimeout(connect, 15000); return; }
       if (!peer || peer.destroyed) {
         peer = PTNET.makePeer();
         peer.on("error", function (err) {
-          setConn("err", err && err.type === "peer-unavailable" ? "Board " + code + " not found - check the code" : "Connection problem - retrying");
-          setTimeout(function () { if (!conn || !conn.open) dial(); }, 3000);
+          if (!relayOk) setConn("wait", err && err.type === "peer-unavailable" ? "Board " + code + " not found yet - check the code" : "Still trying " + code + "...");
+          setTimeout(function () { if (!conn || !conn.open) dial(); }, 8000);
         });
         peer.on("disconnected", function () { try { peer.reconnect(); } catch (e) {} });
         peer.on("open", dial);
@@ -148,9 +177,12 @@
     if (conn && conn.open) return;
     var c = peer.connect(PREFIX + code, { reliable: true });
     conn = c;
-    c.on("open", function () { setConn("ok", "Connected to " + code); try { c.send({ t: "hello" }); } catch (e) {} });
-    c.on("data", function (d) { if (d && d.t === "state") { S = d; $("join").classList.add("hide"); $("app").classList.remove("hide"); paint(); } });
-    c.on("close", function () { if (conn === c) { setConn("err", "Lost the board - reconnecting"); setTimeout(dial, 2000); } });
+    var to = setTimeout(function () {                   // direct link never opened (firewall): drop it, the relay carries on
+      if (conn === c && !c.open) { try { c.close(); } catch (e) {} conn = null; setTimeout(dial, 30000); }
+    }, 12000);
+    c.on("open", function () { clearTimeout(to); connStatus(); try { c.send({ t: "hello", id: cid() }); } catch (e) {} });
+    c.on("data", function (d) { gotState(d); });
+    c.on("close", function () { clearTimeout(to); if (conn === c) { conn = null; if (relayOk) connStatus(); else setConn("wait", "Reconnecting..."); setTimeout(dial, 3000); } });
     c.on("error", function () {});
   }
   $("go").onclick = function () {
@@ -163,7 +195,9 @@
   var m = location.search.match(/[?&]c=([A-Za-z]{4})/);
   if (m) { code = m[1].toUpperCase(); $("code").value = code; connect(); }
   document.addEventListener("visibilitychange", function () {       // phone woke up: make sure we're still connected
-    if (document.visibilityState === "visible" && code && (!conn || !conn.open)) dial();
+    if (document.visibilityState !== "visible" || !code) return;
+    if (relay) STAGERELAY.pub(code, "c", { t: "hello", id: cid() });
+    if (!conn || !conn.open) dial();
   });
 })();
 </script>

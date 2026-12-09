@@ -2,6 +2,12 @@
 
 
 
+## Concert display 1.1.0 — 2026-12-09 (Mat)
+- **Much bigger text.** Every screen now grows to fill most of the board (program cards, Up next, Now playing, reminders,
+  Thank you). Up next lists the band's pieces one per line; Now playing shows the band name under the composer.
+- **Phone remote works on cell data.** If the phone can't link straight to the board (phone on data, school firewall in the
+  way), the remote now goes through a web relay instead and says "(web relay)". Nothing to set up; same 4-letter code.
+
 ## Concert display 1.0.1 — 2026-12-09 (Mat)
 - **Fix: "WINTERLUDE" was cut off in full screen.** The title card is a bit smaller, and every card now shrinks itself to fit
   if it would run off the screen (any screen shape, any font quirk on the board).

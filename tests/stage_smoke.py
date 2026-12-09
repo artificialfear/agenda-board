@@ -88,7 +88,12 @@ def main():
         pg.keyboard.press("PageDown"); pg.wait_for_timeout(1800)
         check("Next again = Now playing Hot Cross Buns", pg.evaluate("__stage.curKey()") == "piece0-0" and "Hot Cross Buns" in pg.inner_text(".card.on"))
         shot(pg, "8_now_playing")
-        pg.evaluate("document.querySelector('.card.on').classList.add('settled')"); pg.wait_for_timeout(2600)
+        big = pg.evaluate("(() => { const r = document.querySelector('.card.on .fit').getBoundingClientRect(); return r.width / innerWidth; })()")
+        check("Now playing fills most of the width", big > .8, str(big))
+        pg.evaluate("(() => { const el = document.querySelector('.card.on'); el.classList.add('settled'); window.__stageFit && __stageFit(el); })()")
+        pg.wait_for_timeout(2600)
+        low = pg.evaluate("(() => { const r = document.querySelector('.card.on .fit').getBoundingClientRect(); return [r.top / innerHeight, r.bottom / innerHeight]; })()")
+        check("settled card sits low and on screen", low[0] > .6 and low[1] <= 1.0, str(low))
         shot(pg, "9_now_playing_settled")
         pg.keyboard.press("PageUp"); pg.wait_for_timeout(300)
         check("Back returns to Up next", pg.evaluate("__stage.curKey()") == "stage0")
@@ -138,6 +143,19 @@ def main():
         ph.screenshot(path=str(shots / "16_remote.png")) if shots else None
         ph.click("#auto"); ph.wait_for_timeout(600)
         check("remote Auto", pg.evaluate("__stage.st.mode") == "auto")
+        # second route: web relay only (phone on cell data, school firewall blocks the direct link)
+        ph2 = c.new_page(); ph2.set_viewport_size({"width": 400, "height": 860}); ph2.on("pageerror", lambda e: errs.append(str(e)))
+        ph2.goto(base + "stage-remote.html?peerfake=1&nopeer=1&c=" + net["code"]); ph2.wait_for_timeout(1500)
+        check("relay-only remote connects", "web relay" in ph2.inner_text("#conn") and "Concert scenery" in ph2.inner_text("#now"),
+              ph2.inner_text("#conn"))
+        ph2.click("#next"); ph2.wait_for_timeout(800)
+        check("relay remote Next drives the board", pg.evaluate("__stage.st.mode") == "manual")
+        ph2.click("#list button:has-text('Nevesxis')"); ph2.wait_for_timeout(800)
+        check("relay remote jump + state comes back", pg.evaluate("__stage.curKey()") == "piece4-2" and "Nevesxis" in ph2.inner_text("#now"),
+              ph2.inner_text("#now"))
+        check("direct remote also sees the relay's change", "Nevesxis" in ph.inner_text("#now"), ph.inner_text("#now"))
+        ph2.click("#auto"); ph2.wait_for_timeout(600)
+        check("relay remote Auto (each command once)", pg.evaluate("__stage.st.mode") == "auto")
         c.close()
 
         # ---------- every card fits (fullscreen 16:9, laptop, 16:10, 4:3, 4K) ----------
