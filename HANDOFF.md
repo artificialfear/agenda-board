@@ -34,6 +34,24 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/9/2026: Concert Day screen (build 2.41.0, board only; concert was that night)
+- Mat: a Concert Day slide on concert day with his "no questions" rule (ask yourself 5 questions; ask three peers first) +
+  abbreviated details. Chose: ALL bands' times (not just the class's own), and replace the agenda slide all class (not
+  before-the-bell only, not a button only).
+- concert.js (loaded after season.js; uses window.__board + __agendaBoard-style shown()): #concert (z 7: above slide/tapCatch/
+  slideJobs, below leftBar 21, timer 30, seats/book 34, scores/jobsChk 35, packup 40). body.on-concert hides #slideJobs,
+  #linePill, #ninjaCd, #slideFx. Shows when today matches "Concert dates" (own parser, same format as season.js) AND a class
+  block is on screen (not welcome, not Club) AND "Concert screen" isn't Off. #btnConcert (📋 Agenda / 🎺 Concert) = per-class
+  flip in memory; resets when the class changes. show() and remoteConfig() call window.concertSync; also every 5 s.
+- BLOCK_GRADE maps block → grade to highlight the row whose band name contains it (1st 8th, 3rd/4th 7th, 6th/7th 6th).
+- Rule text is hard-coded in concert.js (RULE). Mat's items 3–4 said "you/your" while 1–2 said "I"; made them all "I/my".
+- Board Settings rows added (Content Pool, rows 30–34): Concert times / place / attire / bring / screen; row 24 Concert dates
+  = "12/9 Winterlude: Winter Band Concert". Values from the Hub's Letters tab (E261025093033): 6th 5:30/6:00, 7th 6:15/6:30,
+  8th 6:45/7:00; J hall entrance; attire from the letter (shortened).
+- Tests: tests/concert_smoke.py 17 (break-checked: never shows → 5 fails); old_browser_test scans concert.js. smoke 93,
+  season 31, perc 124 green.
+- Open: spring concert → update the Concert dates/times rows (the screen follows them). Not seen on the ViewBoard before 3rd Block.
+
 ## 12/7/2026: MAP testing schedule (build 2.40.0, board only)
 - Mat sent the MAP schedule (screenshot): 1st 12:05–12:40, 2nd 12:40–1:15, 3rd 9:30–10:15, 4th 10:15–11:05, 6th 1:15–1:55,
   7th 1:55–2:30; Mon–Thu 12/7–12/10; pack-up 6 min before each end (= packMinutes default); wanted a Settings on/off toggle.

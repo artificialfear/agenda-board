@@ -14,4 +14,8 @@ NEW.forEach(e => a.ok(!html.includes(e), 'index.html uses ' + e + ' (newer than 
 // 2.29.0: the welcome screen's drifting leaves/bats/snow (season.js) too
 const season = fs.readFileSync(path.join(__dirname, '..', 'season.js'), 'utf8');
 NEW.concat(['🪺', '🫎', '🪽', '🪶', '❄️‍']).forEach(e => a.ok(!season.includes(e), 'season.js uses ' + e + ' (newer than the ViewBoard emoji font)'));
+// 2.41.0: the Concert Day screen (concert.js)
+const concert = fs.readFileSync(path.join(__dirname, '..', 'concert.js'), 'utf8');
+NEW.forEach(e => a.ok(!concert.includes(e), 'concert.js uses ' + e + ' (newer than the ViewBoard emoji font)'));
+['\\:is\\(', '\\:where\\(', '\\:has\\('].forEach(p => a.ok(!new RegExp(p).test(concert), 'concert.js uses ' + p));
 console.log('old_browser_test: all passed');
