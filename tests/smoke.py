@@ -73,6 +73,18 @@ STUB_SLIDE = """<!doctype html><html><body style="margin:0;background:#fff;font:
 display:flex;align-items:center;justify-content:center;height:100vh">STUB SLIDE: {sid}</body></html>"""
 
 
+
+# 2.42.0: these buttons live in the More panel now. avail() = the tool is offered today (shown in the panel);
+# more_click() opens More, then taps it, like Mat would.
+def avail(pg, sel):
+    return pg.evaluate("(s => { const e = document.querySelector(s); return !!e && getComputedStyle(e).display !== 'none'; })", sel)
+
+
+def more_click(pg, sel):
+    if not pg.evaluate("document.getElementById('moreSheet').classList.contains('open')"):
+        pg.click("#btnMore")
+    pg.click(sel)
+
 class Quiet(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *a, **k):
         super().__init__(*a, directory=str(ROOT), **k)
@@ -372,9 +384,9 @@ def main():
         N = lambda: page.evaluate("window.__ninjaCd()")
         sh = page.evaluate("window.__board.shown()")
         a = N(); src = page.get_attribute("#frame", "src") or ""
-        b1 = page.is_visible("#btnClub1"); lab = page.inner_text("#btnClub1"); b2 = page.is_visible("#btnClub2")
-        book = page.is_visible("#btnBook"); mp = page.is_visible("#btnMap"); sj = page.evaluate("document.getElementById('slideJobs').classList.contains('on')")
-        page.click("#btnClub1"); page.wait_for_timeout(200)
+        b1 = avail(page, "#btnClub1"); lab = page.inner_text("#btnClub1"); b2 = avail(page, "#btnClub2")
+        book = avail(page, "#btnBook"); mp = avail(page, "#btnMap"); sj = page.evaluate("document.getElementById('slideJobs').classList.contains('on')")
+        more_click(page, "#btnClub1"); page.wait_for_timeout(200)
         fsrc = page.get_attribute("#bookFrame", "src") or ""; opened = page.is_visible("#book")
         page.click("#bookClose")
         if shots_dir: page.screenshot(path=str(shots_dir / "club.png"))
@@ -426,7 +438,7 @@ def main():
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(300)
         S = lambda: page.evaluate("window.__agendaBoard.scores()")
         can = S()["can"]
-        page.click("#btnScores"); page.wait_for_timeout(300)
+        more_click(page, "#btnScores"); page.wait_for_timeout(300)
         today = page.inner_text(".s-h.today")
         page.click("#sGrid button[data-r='0'][data-v='3']"); page.click("#sGrid button[data-r='2'][data-v='1']")
         page.wait_for_timeout(500)
@@ -451,7 +463,7 @@ def main():
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(300)
         ninja_hidden = not S()["can"]
         page.click("#btnMenu"); page.click("#ninjaToggle"); page.click("#closeMenu"); page.wait_for_timeout(200)
-        page.click("#btnScores"); page.wait_for_timeout(300)
+        more_click(page, "#btnScores"); page.wait_for_timeout(300)
         no_col = "no column for today" in S()["msg"] and page.locator("#sGrid button[data-r]").count() == 0
         ok = hid and ninja_hidden and no_col
         print(("PASS" if ok else "FAIL"), f"{'closing scores hidden/no column':34s}" + ("" if ok else f" {hid} {ninja_hidden} {no_col} {S()['msg']}"))
@@ -573,9 +585,9 @@ def main():
         page = ctx.new_page(); page.clock.install(time="2026-11-06T10:10:00")
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(300)
         B = lambda: page.evaluate("window.__agendaBoard.book()")
-        b0 = B(); page.click("#btnBook"); page.wait_for_timeout(200); b1 = B()
+        b0 = B(); more_click(page, "#btnBook"); page.wait_for_timeout(200); b1 = B()
         page.click("#bookClose"); b2 = B()
-        page.click("#btnBook"); page.clock.fast_forward("00:15:00"); page.wait_for_timeout(300); b3 = B()   # 10:25 -> 4th block
+        more_click(page, "#btnBook"); page.clock.fast_forward("00:15:00"); page.wait_for_timeout(300); b3 = B()   # 10:25 -> 4th block
         ok = (b0["has"] and not b0["open"] and b1["open"] and b1["src"] == "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/preview"
               and not b2["open"] and not b3["open"])
         print(("PASS" if ok else "FAIL"), f"{'method book viewer':34s}" + ("" if ok else f" {b0} {b1} {b2} {b3}"))
@@ -616,8 +628,8 @@ def main():
         page = ctx.new_page(); page.clock.install(time="2026-11-06T10:10:00")
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(500)
         S = lambda: page.evaluate("window.__agendaBoard.seats()")
-        s0 = S(); vis0 = page.is_visible("#btnSeats")
-        page.click("#btnSeats")
+        s0 = S(); vis0 = avail(page, "#btnSeats")
+        more_click(page, "#btnSeats")
         for _ in range(40):
             page.wait_for_timeout(100)
             if S()["drawn"]: break
@@ -647,9 +659,9 @@ def main():
         failures += 0 if zok else 1
         page.mouse.click(30, 30); page.wait_for_timeout(100); s2 = S()
         stored = page.evaluate("JSON.stringify(localStorage).indexOf('Seat Test') >= 0 || JSON.stringify(localStorage).indexOf('JVBER') >= 0")
-        page.click("#btnSeats"); page.wait_for_timeout(200)
+        more_click(page, "#btnSeats"); page.wait_for_timeout(200)
         page.clock.fast_forward("00:15:00"); page.wait_for_timeout(500); s3 = S()                     # 10:25 -> 4th block (same grade)
-        page.clock.fast_forward("01:30:00"); page.wait_for_timeout(500); s4 = S(); vis4 = page.is_visible("#btnSeats")
+        page.clock.fast_forward("01:30:00"); page.wait_for_timeout(500); s4 = S(); vis4 = avail(page, "#btnSeats")
         haves = [h for b, h in seat_calls if b == "4th"]
         ok = (s0["has"] and vis0 and s1["open"] and s1["drawn"].startswith("V7|") and s1["cv"][0] > 1000 and ink > 50
               and not s2["open"] and not stored and not s3["open"] and haves[:1] == [""] and not s4["has"] and not vis4
@@ -916,8 +928,8 @@ def main():
         ctx.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
         page = ctx.new_page()
         page.goto(f"http://127.0.0.1:{PORT}/index.html?test=2026-11-06T08:10:00&speed=1"); page.wait_for_timeout(400)
-        vis = page.is_visible("#btnMap")
-        page.click("#btnMap"); page.wait_for_timeout(200)
+        vis = avail(page, "#btnMap")
+        more_click(page, "#btnMap"); page.wait_for_timeout(200)
         fr = page.frame_locator("#mapFrame")
         mf = None
         for _ in range(40):
@@ -945,10 +957,10 @@ def main():
         else: print("PASS", f"{'map: Close button on screen':34s}")
         mf.click("#close"); page.wait_for_timeout(200)
         open2 = page.evaluate("document.getElementById('mapView').classList.contains('open')")
-        page.click("#btnMap"); page.wait_for_timeout(200)
+        more_click(page, "#btnMap"); page.wait_for_timeout(200)
         page.close(); page = ctx.new_page(); page.clock.install(time="2026-11-06T10:10:00")         # 3rd block
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(300)
-        page.click("#btnMap"); page.wait_for_timeout(200)
+        more_click(page, "#btnMap"); page.wait_for_timeout(200)
         o3a = page.evaluate("document.getElementById('mapView').classList.contains('open')")
         page.clock.fast_forward("00:15:00"); page.wait_for_timeout(300)                              # 10:25 -> 4th block
         open3 = page.evaluate("document.getElementById('mapView').classList.contains('open')")
@@ -966,41 +978,41 @@ def main():
         ctx.route("**/articulation-dynamics/**", lambda r: r.fulfill(status=200, content_type="text/html", body=STUB))
         page = ctx.new_page(); page.clock.install(time="2026-11-06T10:10:00")                     # Fri, 3rd Block
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(400)
-        vis = page.is_visible("#btnArtic"); lab = page.inner_text("#btnArtic")
-        page.click("#btnArtic"); page.wait_for_timeout(300)
+        vis = avail(page, "#btnArtic"); lab = page.inner_text("#btnArtic")
+        more_click(page, "#btnArtic"); page.wait_for_timeout(300)
         src = page.get_attribute("#adFrame", "src") or ""
         open1 = page.evaluate("document.getElementById('adView').classList.contains('open')")
         sf = next((f for f in page.frames if "articulation-dynamics" in f.url), None)
         full = sf.url if sf else ""
         sf.click("#back"); page.wait_for_timeout(200)
         open2 = page.evaluate("document.getElementById('adView').classList.contains('open')")
-        page.click("#btnArtic"); page.wait_for_timeout(200)                                          # reopen: same page, not reloaded
+        more_click(page, "#btnArtic"); page.wait_for_timeout(200)                                          # reopen: same page, not reloaded
         kept = (page.get_attribute("#adFrame", "src") == src) and sf.evaluate("window.__loads") == 1
         page.clock.fast_forward("00:15:00"); page.wait_for_timeout(400)                              # 10:25 -> 4th Block
         open3 = page.evaluate("document.getElementById('adView').classList.contains('open')")
         unloaded = page.get_attribute("#adFrame", "src") is None
-        page.click("#btnArtic"); page.wait_for_timeout(200)
+        more_click(page, "#btnArtic"); page.wait_for_timeout(200)
         src4 = page.get_attribute("#adFrame", "src") or ""
         page.keyboard.press("Escape"); page.wait_for_timeout(100)
         esc = not page.evaluate("document.getElementById('adView').classList.contains('open')")
         if shots_dir: page.screenshot(path=str(shots_dir / "artic_button.png"))
         # 2.31.1: the board's Speaker delay rides along so the trainer's cursor waits for the sound
         page.evaluate("window.__agendaBoard.settings().audioDelay = 280"); page.clock.fast_forward("00:00:01")
-        page.click("#btnArtic"); page.wait_for_timeout(200)
+        more_click(page, "#btnArtic"); page.wait_for_timeout(200)
         dsrc = page.get_attribute("#adFrame", "src") or ""
         page.keyboard.press("Escape")
         if "&delay=280" not in dsrc: print("FAIL", f"{'articulation: speaker delay':34s} {dsrc!r}"); failures += 1
         else: print("PASS", f"{'articulation: speaker delay':34s}")
         page.close(); page = ctx.new_page(); page.clock.install(time="2026-11-06T08:50:00")         # between classes: welcome
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(400)
-        welcomeHidden = not page.is_visible("#btnArtic")
+        welcomeHidden = not avail(page, "#btnArtic")
         page.close(); page = ctx.new_page(); page.clock.install(time="2026-11-09T13:00:00")         # Mon, 6th Block
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(400)
-        lab6 = page.inner_text("#btnArtic"); page.click("#btnArtic"); page.wait_for_timeout(200)
+        lab6 = page.inner_text("#btnArtic"); more_click(page, "#btnArtic"); page.wait_for_timeout(200)
         src6 = page.get_attribute("#adFrame", "src") or ""
         page.close(); page = ctx.new_page(); page.clock.install(time="2026-11-10T13:00:00")         # Tue = IF day = Band Ninja
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(400)
-        ninjaHidden = not page.is_visible("#btnArtic")
+        ninjaHidden = not avail(page, "#btnArtic")
         ok = (vis and "Dynamics" in lab and open1 and "articulation-dynamics/index.html?board=1&mode=dyn&lvl=7th" in src
               and "seed=2026-11-06%7C7th" in src and "/articulation-dynamics/" in full and not open2 and kept and not open3 and unloaded
               and src4 == src and esc and welcomeHidden and "Articulation" in lab6 and "mode=art&lvl=6int" in src6 and ninjaHidden)
@@ -1182,7 +1194,7 @@ def main():
         ctx = m23_ctx(); page = ctx.new_page(); page.clock.install(time="2026-11-11T10:00:00")   # Wednesday: 3rd Block 9:29-10:20 (Tuesday IF = Band Ninja: no extras)
         page.goto(f"http://127.0.0.1:{PORT}/index.html"); page.wait_for_timeout(800)
         lab = page.inner_text("#btnMap"); gold = page.evaluate("document.getElementById('btnMap').classList.contains('has-today')")
-        page.click("#btnMap"); mf = None
+        more_click(page, "#btnMap"); mf = None
         for _ in range(60):
             mf = next((f for f in page.frames if "/map/" in f.url), None)
             if mf and mf.evaluate("!!window.__map"): break

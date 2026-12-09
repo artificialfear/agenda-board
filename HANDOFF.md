@@ -34,6 +34,18 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/9/2026: More panel (build 2.42.0, board only)
+- Mat (voice): bottom buttons "too jumbled"; the closing scores pop-up covered them. Chose: short bar + More; one-tap = Timer, Rhythm.
+- #leftBar = btnTimer, btnRhythm, btnMore (+ overrideBadge); z-index 21 → 42 (above timer 30, book/seats/map/adView 34, scores 35,
+  packup 40). #moreSheet (z 43) groups .mg Class (btnScores, btnJobs, btnSeats, btnConcert) / Music (btnBook, btnArtic, btnMap) /
+  Club (btnClub1/2). Buttons kept their ids, handlers and body-class display rules; the body.timer-open hides for them were removed
+  (room in the panel). sync() every 1 s: .mg.empty when no shown button, More hidden when 0, .dot = Map has-today. place() opens
+  above the bar (below it when the bar is at the top). Closes on a tool click, outside pointerdown, Escape, 20 s idle. wake() stays
+  awake while it's open. window.__more {open, close, sync}.
+- Tests: tests/more_smoke.py (16); smoke.py / concert_smoke.py use avail() (computed display) + more_click() for moved buttons.
+  smoke 93, concert 17, perc 124, season 31, ptest 36, practice 41, rtap 54, stage 43 green. lunch_smoke "opens with countdown to
+  pack-up" fails on main too (pre-existing, date-dependent; not looked into).
+
 ## 12/9/2026: Concert display, stage.html (separate page; index.html untouched)
 - Mat: portable ViewBoard (same model as the band room) in the gym for the Winterlude concert; didn't want YouTube (network) or
   someone running it. Chose: runs automatically, manual control as backup (gym has a network, so a phone remote too), no credits
