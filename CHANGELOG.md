@@ -2,6 +2,16 @@
 
 
 
+## 2.41.0 — 2026-12-09 (Mat)
+- **Concert Day screen.** On a date in Board Settings "Concert dates", every band class sees a Concert Day screen instead of
+  its agenda slide, all class long: tonight's arrive/perform times for every band (this class's band in gold with "YOU"),
+  where, what to wear, what to bring, and the Concert Day Rule (no questions for Mr. G: ask yourself the five questions and
+  ask three peers first). Timer, closing scores, pack-up, class jobs and 💺 Seats still work on top of it.
+- **📋 Agenda** (bottom-left) flips that class back to its agenda slide; **🎺 Concert** brings the Concert Day screen back.
+  The next class starts on the Concert Day screen again. Not shown on the welcome screen (it has its TODAY banner) or Club.
+- New Board Settings rows: Concert times (Band | arrive | perform; …), Concert place, Concert attire, Concert bring,
+  Concert screen (Off = no screen). Filled in for tonight's Winterlude concert.
+
 ## 2.40.0 — 2026-12-07 (Mat)
 - **MAP testing schedule.** Mon 12/7 – Thu 12/10 the board follows the MAP bell times: 3rd 9:30–10:15, 4th 10:15–11:05,
   1st 12:05–12:40, 6th 1:15–1:55, 7th 1:55–2:30. Each slide still shows 3 minutes early, and pack-up comes 6 minutes before

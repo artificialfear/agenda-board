@@ -229,6 +229,44 @@
   body.has-jobs #btnJobs { display: block; }
   body.timer-open #btnJobs { display: none !important; }
 
+  /* ---------- 2.41.0: Concert Day screen (concert.js; Mat 12/9) — covers the agenda slide on concert dates ---------- */
+  #concert { position: fixed; inset: 0; z-index: 7; display: none; flex-direction: column; box-sizing: border-box;
+    padding: 3vh 3vw 11vh; background: radial-gradient(ellipse at 50% 0%, #2b3a66 0%, #1a2340 55%, #10162b 100%); color: #fff;
+    font-family: "Segoe UI", Arial, sans-serif; overflow: hidden; }
+  #concert.open { display: flex; }
+  body.on-concert #slideJobs, body.on-concert #linePill, body.on-concert #ninjaCd, body.on-concert #slideFx { display: none !important; }
+  #concert .c-head { display: flex; align-items: center; gap: 2vw; padding-bottom: 1.6vh; border-bottom: .5vh solid #c9a227; }
+  #concert .c-head img { height: 11vh; width: auto; }
+  #concert .c-kick { font: 700 2.6vh "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .3em; color: #c9a227; }
+  #concert .c-title { font: 700 6.4vh/1.05 "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .02em; text-transform: uppercase; }
+  #concert .c-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1.08fr; gap: 2.2vw; margin-top: 2.4vh; }
+  #concert .c-card { background: rgba(255,255,255,.06); border: 2px solid rgba(201,162,39,.55); border-radius: 18px;
+    padding: 2.2vh 1.8vw; display: flex; flex-direction: column; gap: 1.5vh; min-height: 0; }
+  #concert .c-h { font: 700 3.5vh "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em; color: #f0c23a; text-transform: uppercase; }
+  #concert .c-times { width: 100%; border-collapse: collapse; font-size: 2.9vh; }
+  #concert .c-times th { text-align: left; font: 600 2vh "Segoe UI", Arial, sans-serif; letter-spacing: .12em; text-transform: uppercase;
+    color: #c9d0de; padding: 0 .6vw .6vh; }
+  #concert .c-times td { padding: .9vh .6vw; border-top: 1px solid rgba(255,255,255,.15); white-space: nowrap; }
+  #concert .c-times td:first-child { white-space: normal; }
+  #concert .c-times tr.mine td { background: #c9a227; color: #141c30; font-weight: 700; }
+  #concert .c-times tr.mine td:first-child { border-radius: 10px 0 0 10px; }
+  #concert .c-times tr.mine td:last-child { border-radius: 0 10px 10px 0; }
+  #concert .c-you { display: inline-block; margin-left: .5vw; padding: .1vh .6vw; border-radius: 999px; background: #141c30; color: #f0c23a;
+    font-size: 1.7vh; letter-spacing: .12em; vertical-align: middle; }
+  #concert .c-line { display: flex; gap: .8vw; align-items: baseline; font-size: 2.7vh; line-height: 1.3; }
+  #concert .c-ic { flex: 0 0 auto; }
+  #concert .c-lab { flex: 0 0 auto; min-width: 5.2em; font-weight: 700; color: #f0c23a; text-transform: uppercase; letter-spacing: .06em; font-size: .85em; }
+  #concert .c-rule { border-color: #c9a227; background: rgba(201,162,39,.1); }
+  #concert .c-sub { font: 700 3vh "Oswald", "Arial Narrow", Arial, sans-serif; color: #fff; margin-top: -1vh; letter-spacing: .03em; }
+  #concert .c-lead { font-size: 2.7vh; color: #dfe4ee; }
+  #concert ol { margin: 0; padding-left: 2.2em; font-size: 2.8vh; line-height: 1.3; display: flex; flex-direction: column; gap: .9vh; }
+  #concert ol li::marker { color: #f0c23a; font-weight: 700; }
+  #concert ol b, #concert .c-end b { color: #f0c23a; }
+  #concert .c-end { margin-top: auto; font-size: 2.8vh; font-weight: 700; padding-top: 1.2vh; border-top: 1px solid rgba(201,162,39,.5); }
+  #btnConcert { display: none; background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; border-radius: 999px; padding: 10px 18px;
+    cursor: pointer; font: 600 20px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
+  body.has-concert #btnConcert { display: block; }
+  body.timer-open #btnConcert { display: none !important; }
   /* ---------- 2.38.0: 💺 Seats = this class's concert seating chart, audience view (ClosingScores a=seats; Mat 12/3) ---------- */
   #btnSeats { display: none; background: #1f2a44; color: #c9a227; border: 2px solid #c9a227; border-radius: 999px;
     padding: 10px 18px; cursor: pointer; font: 600 20px "Oswald", "Arial Narrow", Arial, sans-serif; letter-spacing: .04em;
@@ -722,6 +760,9 @@
 
 
 
+<!-- 2.41.0: Concert Day screen (concert.js) — on concert dates it covers each class's agenda slide -->
+<div id="concert" role="region" aria-label="Concert Day"></div>
+
 <!-- Pack-up alert: a few minutes before each block's class change -->
 <div id="packup" role="alert" title="Tap to close">
   <div class="p-title">Pack up time!</div>
@@ -750,6 +791,7 @@
   <button id="btnJobs" aria-label="Class jobs check">🥁 Jobs</button>
   <button id="btnRhythm" aria-label="Show the rhythm of the day big">♪ Rhythm</button>
   <button id="btnBook" aria-label="Show the method book">📖 Book</button>
+  <button id="btnConcert" aria-label="Show this class's agenda slide">📋 Agenda</button>
   <button id="btnSeats" aria-label="Show this class's concert seating chart">💺 Seats</button>
   <button id="btnClub1" class="btnClub"></button>
   <button id="btnClub2" class="btnClub"></button>
@@ -1320,6 +1362,7 @@
     if (window.adSync) window.adSync();
     if (window.ptestSync) window.ptestSync();
     if (window.slideJobsSync) window.slideJobsSync();
+    if (window.concertSync) window.concertSync();                   // 2.41.0: Concert Day screen follows the class on screen
     if (window.seasonBandSync) window.seasonBandSync();             // 2.30.0: header effects start with the slide, not 5 s later
   }
 
@@ -2589,7 +2632,10 @@
     "seasonal theme": "season", "concert dates": "concerts", "welcome animation": "welcomeFx",
     "slide animation": "slideFx",
     // 2.33.0: Club slide. "Club time" = 9:09-9:49 (blank row = keep the board's own); links = "Label | Drive link"
-    "club time": "club", "club link 1": "clubLink1", "club link 2": "clubLink2" };                                 // 2.30.0: season effects in the slide header before the bell
+    "club time": "club", "club link 1": "clubLink1", "club link 2": "clubLink2",
+    // 2.41.0 (concert.js): Concert Day screen details; "Concert screen" Off = no screen
+    "concert times": "concertTimes", "concert place": "concertPlace", "concert attire": "concertAttire", "concert bring": "concertBring",
+    "concert screen": "concertScreen" };                                 // 2.30.0: season effects in the slide header before the bell
   function remoteConfig() {
     if (!settings.closingUrl) return;
     scoresCall({ a: "config" }).then(function (j) {
@@ -2601,10 +2647,11 @@
       // 2.19.0: the script leaves out blank rows, so a percussion list that's gone (or emptied) means "no check" for that block
       var have = {}; Object.keys(cfg).forEach(function (n) { have[REMOTE_SETTINGS[String(n).toLowerCase().trim()]] = true; });
       ["perc1st", "perc3rd", "perc4th", "perc6th", "perc7th", "stage1st", "stage3rd", "stage4th", "stage6th", "stage7th",
-       "season", "concerts", "welcomeFx", "slideFx", "clubLink1", "clubLink2"].forEach(function (k) {
+       "season", "concerts", "welcomeFx", "slideFx", "clubLink1", "clubLink2",
+       "concertTimes", "concertPlace", "concertAttire", "concertBring", "concertScreen"].forEach(function (k) {
         if (!have[k] && settings[k]) { settings[k] = ""; changed = true; }
       });
-      if (changed) { save(STORE_KEY, settings); if (window.bookSync) window.bookSync(); if (window.clubSync) window.clubSync(); if (window.slideJobsSync) window.slideJobsSync(); if (window.seasonSync) window.seasonSync(); }
+      if (changed) { save(STORE_KEY, settings); if (window.bookSync) window.bookSync(); if (window.clubSync) window.clubSync(); if (window.slideJobsSync) window.slideJobsSync(); if (window.seasonSync) window.seasonSync(); if (window.concertSync) window.concertSync(); }
       health.scriptFails = 0; refreshWarns();
     }).catch(function (e) {
       // An older script answers "Unknown block" (it's reachable); anything else counts as unreachable.
@@ -3513,7 +3560,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.40.0";
+  var BUILD = "2.41.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3549,5 +3596,6 @@
 <script src="lunch.js?v=2.36.0"></script>
 <script src="rtap.js?v=2.36.0"></script>
 <script src="season.js?v=2.36.0"></script>
+<script src="concert.js?v=2.41.0"></script>
 </body>
 </html>
