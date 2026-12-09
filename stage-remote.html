@@ -65,6 +65,7 @@
       <button id="next" class="next">Next &#9654;<small id="nextL"></small></button>
     </div>
     <div class="row opts">
+      <button id="welcome">Welcome</button>
       <button id="auto">Auto</button>
       <button id="clear">Scenery only</button>
       <button id="scene">Scene</button>
@@ -100,6 +101,7 @@
   $("prev").onclick = function () { send("prev"); };
   $("next").onclick = function () { send("next"); };
   $("auto").onclick = function () { send("auto"); };
+  $("welcome").onclick = function () { send("go", 0); };
   $("clear").onclick = function () { send("clear"); };
   $("scene").onclick = function () { send("scene"); };
   $("list").addEventListener("click", function (e) {
@@ -112,13 +114,15 @@
     var it = S.items[S.idx], last = S.items.length - 1;
     var auto = S.mode === "auto";
     $("modeH").textContent = auto ? "Auto" : "Manual";
-    if (auto) $("now").innerHTML = (S.phase === "preshow" ? "Pre-show loop" : "Concert scenery") + "<small>" +
+    if (!auto && !S.clear && S.idx === 0) $("now").innerHTML = "Welcome title<small>Holding - it stays until you pick something else</small>";
+    else if (auto) $("now").innerHTML = (S.phase === "preshow" ? "Pre-show loop" : "Concert scenery") + "<small>" +
       (S.phase === "preshow" ? "Countdown to " + esc(S.startLabel) + ", then scenery" : "No titles until you press Next or pick one") + "</small>";
     else if (S.clear) $("now").innerHTML = "Scenery only<small>Last shown: " + esc(it.label) + "</small>";
     else $("now").innerHTML = esc(it.label) + (it.band && it.k === "piece" ? "<small>" + esc(it.band) + "</small>" : "");
     $("nextL").textContent = S.idx < last ? S.items[S.idx + 1].label : "end of the program";
     $("auto").classList.toggle("on", auto);
     $("clear").classList.toggle("on", !auto && S.clear);
+    $("welcome").classList.toggle("on", !auto && !S.clear && S.idx === 0);
     $("scene").textContent = SCENE_NAMES[S.scene] || "Scene";
     var key = S.items.map(function (x) { return x.label; }).join("|");
     if (key !== listKey) {

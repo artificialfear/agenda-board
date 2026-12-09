@@ -2,6 +2,12 @@
 
 
 
+## Concert display 1.2.0 — 2026-12-09 (Mat)
+- **Welcome button** (board bar and phone remote): holds the welcome title card on screen, no loop, until you pick
+  something else. The countdown keeps running on it.
+- **QR code for the program** on the welcome title card ("Scan for tonight's program"). It opens the Winter Concert
+  Program slides, which must be shared "Anyone with the link: Viewer".
+
 ## Concert display 1.1.0 — 2026-12-09 (Mat)
 - **Much bigger text.** Every screen now grows to fill most of the board (program cards, Up next, Now playing, reminders,
   Thank you). Up next lists the band's pieces one per line; Now playing shows the band name under the composer.
