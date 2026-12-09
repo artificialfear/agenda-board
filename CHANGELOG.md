@@ -2,6 +2,10 @@
 
 
 
+## Concert display 1.2.2 — 2026-12-09 (Mat)
+- **Now Playing stays put.** The song title card stays big in the middle for the whole piece; it no longer slides down and
+  shrinks after 40 seconds.
+
 ## Concert display 1.2.1 — 2026-12-09 (Mat)
 - **Bigger snowflake on the welcome title card** (about 15% larger). It now sits on its own at the right, and the title text
   fits the space beside it.
