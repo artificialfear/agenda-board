@@ -2,6 +2,10 @@
 
 
 
+## Concert display 1.2.1 — 2026-12-09 (Mat)
+- **Bigger snowflake on the welcome title card** (about 15% larger). It now sits on its own at the right, and the title text
+  fits the space beside it.
+
 ## 2.42.0 — 2026-12-09 (Mat)
 - **Tidier buttons.** The bottom-left row is now just **⏱ Timer · ♪ Rhythm · More**. **More** opens a panel with everything
   else, grouped: Class (Closing, Jobs, Seats, Agenda/Concert), Music (Book, Articulation, Map), Club (the club links on the
