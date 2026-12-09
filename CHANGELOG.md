@@ -2,6 +2,10 @@
 
 
 
+## Concert display 1.0.1 — 2026-12-09 (Mat)
+- **Fix: "WINTERLUDE" was cut off in full screen.** The title card is a bit smaller, and every card now shrinks itself to fit
+  if it would run off the screen (any screen shape, any font quirk on the board).
+
 ## Concert display 1.0 — 2026-12-09 (Mat)
 - **New page: stage.html** (artificialfear.github.io/agenda-board/stage.html) for the portable ViewBoard at concerts, in the
   Winterlude poster colors with the poster snowflake. Runs by itself: before 6:00 PM a pre-show loop (title card with a
