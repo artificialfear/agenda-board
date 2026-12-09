@@ -60,6 +60,7 @@ def main():
         cd = pg.locator(".card.on [data-cd]").inner_text() if pg.locator(".card.on [data-cd]").count() else ""
         check("title card counts down to 6:00", cd.startswith("17:") or cd.startswith("18:"), cd)
         check("no corner wordmark in pre-show", "on" not in (pg.get_attribute("#mark", "class") or ""))
+        check("title card has the program QR code", pg.locator(".card.on .qrBox svg").count() == 1)
         shot(pg, "1_preshow_title")
         for _ in range(30):
             if pg.evaluate("__stage.curKey()") != "title": break
@@ -110,6 +111,12 @@ def main():
         # Program list jump (touch)
         pg.mouse.click(960, 300); pg.wait_for_timeout(500)
         check("a tap shows the control bar", "awake" in pg.get_attribute("body", "class"))
+        pg.click("#bWelcome"); pg.wait_for_timeout(300)
+        check("Welcome button holds the title", pg.evaluate("__stage.curKey()") == "title" and pg.evaluate("__stage.st.mode") == "manual")
+        pg.wait_for_timeout(1000)
+        check("still the title a moment later (no loop)", pg.evaluate("__stage.curKey()") == "title")
+        pg.keyboard.press("a"); pg.wait_for_timeout(300)
+        pg.mouse.click(960, 300); pg.wait_for_timeout(500)
         shot(pg, "10_control_bar")
         pg.click("#bList"); pg.wait_for_timeout(300)
         shot(pg, "11_program_list")
@@ -141,6 +148,9 @@ def main():
         check("remote jump to Star-Taker", pg.evaluate("__stage.curKey()") == "piece3-1")
         check("remote shows what's on the board", "Star-Taker" in ph.inner_text("#now"), ph.inner_text("#now"))
         ph.screenshot(path=str(shots / "16_remote.png")) if shots else None
+        ph.click("#welcome"); ph.wait_for_timeout(800)
+        check("remote Welcome holds the title card", pg.evaluate("__stage.curKey()") == "title" and pg.evaluate("__stage.st.mode") == "manual"
+              and "Holding" in ph.inner_text("#now"))
         ph.click("#auto"); ph.wait_for_timeout(600)
         check("remote Auto", pg.evaluate("__stage.st.mode") == "auto")
         # second route: web relay only (phone on cell data, school firewall blocks the direct link)

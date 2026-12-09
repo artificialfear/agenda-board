@@ -66,6 +66,9 @@
   whether the school web filter allows ntfy.sh (couldn't reach it from the build environment). Test: relay-only remote
   (?nopeer=1). Mat also asked for "much larger" text: fitCard now scales every card UP to 92% x 82% (max 2.2x); settled Now
   Playing fits a 28%-high strip at the bottom; Up next pieces stacked; Now playing kicker split (band name under composer).
+- 1.2.0: #bWelcome / remote #welcome = cmd("go", 0) (hold the title). CONCERT.programUrl → QR (lib/qrcode.js inlined by the
+  build, level L, made once) under the countdown pill. URL = Slides /preview of the program deck (owner mathew.t.graham@gmail.com;
+  was PRIVATE on 12/9, Mat needs it link-shared). Test decodes fine from a 1080p screenshot.
 - Open: confirm on the real portable board (fonts/perf on the old Chrome, full screen, sleep timer). Spring concert: edit CONCERT.
 
 ## 12/9/2026: Concert Day screen (build 2.41.0, board only; concert was that night)

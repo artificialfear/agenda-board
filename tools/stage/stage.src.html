@@ -70,6 +70,11 @@ body.idle { cursor: none; }
 .title .when { margin-top: 5vmin; display: inline-block; padding: 1.4vmin 4vmin; border-radius: 6vmin;
   background: rgba(255,255,255,.12); border: .3vmin solid rgba(255,255,255,.35); font-weight: 500; font-size: 4.2vmin; }
 .title .when .cd { color: var(--gold); font-weight: 600; }
+.title .qrRow { display: flex; align-items: center; justify-content: center; margin-top: 4vmin; }
+.title .qrBox { width: 25vmin; height: 25vmin; background: #fff; border-radius: 1.6vmin; padding: .8vmin; flex: none;
+  box-shadow: 0 .4vmin 2.4vmin rgba(8,22,64,.5); }
+.title .qrBox svg { width: 100%; height: 100%; display: block; }
+.title .qrTxt { margin-left: 3vmin; text-align: left; font-weight: 500; font-size: 4.2vmin; line-height: 1.15; color: var(--ice2); }
 .title .flake { width: 54vmin; height: 54vmin; flex: none; animation: spin 300s linear infinite; }
 
 /* program card */
@@ -157,6 +162,7 @@ body.awake #ui { transform: translateY(0); }
   <div class="status" id="status"></div>
   <button id="bPrev">&#9664; Back</button>
   <button id="bNext" class="go">Next &#9654;</button>
+  <button id="bWelcome">Welcome</button>
   <button id="bList">Program list</button>
   <button id="bClear">Scenery only</button>
   <button id="bAuto">Auto</button>
@@ -183,6 +189,7 @@ body.awake #ui { transform: translateY(0); }
 <script>
 /*INLINE-PTNET*/
 /*INLINE-RELAY*/
+/*INLINE-QR*/
 </script>
 <script>
 (function () {
@@ -195,6 +202,9 @@ body.awake #ui { transform: translateY(0); }
     start: "18:00",                 // board clock: pre-show (countdown) before this, concert scenery after
     startLabel: "6:00 PM",
     place: "STEM Gym",
+    // QR code on the welcome title card (blank = no QR). The file must be shared "Anyone with the link: Viewer".
+    programUrl: "https://docs.google.com/presentation/d/1VB9oIh2m49HI0IeJcnc3GTs9nr1v8OzKb8sDJWNS9JI/preview",
+    programLabel: "Scan for<br>tonight&rsquo;s<br>program",
     bands: [
       { name: "6th Grade Beginning Band", group: 0, pieces: [
         ["Hot Cross Buns", "Traditional"], ["Merrily We Roll Along", "Traditional"], ["Good King Wenceslas", "Traditional"],
@@ -270,11 +280,24 @@ body.awake #ui { transform: translateY(0); }
   }
 
   // ---------- card builders: each returns {key, cls, html} ----------
+  var programQr = null;
+  function qrHtml() {
+    if (programQr === null) {
+      programQr = "";
+      try {
+        if (CONCERT.programUrl && window.qrcode) {
+          var q = window.qrcode(0, "L"); q.addData(CONCERT.programUrl); q.make();
+          programQr = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+        }
+      } catch (e) { programQr = ""; }
+    }
+    return programQr ? "<div class='qrRow'><div class='qrBox'>" + programQr + "</div><div class='qrTxt'>" + CONCERT.programLabel + "</div></div>" : "";
+  }
   function cardTitle(now) {
     var w = whenHtml(now);
     return { key: "title", cls: "title", html:
       "<div class='txt ts'><div class='pres'>" + esc(CONCERT.presenter) + "</div><div class='word'>" + esc(CONCERT.title.toUpperCase()) +
-      "</div><div class='tag'>" + CONCERT.tagline + "</div>" + (w ? "<div class='when' data-when>" + w + "</div>" : "") +
+      "</div><div class='tag'>" + CONCERT.tagline + "</div>" + (w ? "<div class='when' data-when>" + w + "</div>" : "") + qrHtml() +
       "</div><img class='flake' src='" + FLAKE + "' alt=''>" };
   }
   function cardProg(g) {
@@ -459,6 +482,7 @@ body.awake #ui { transform: translateY(0); }
   function paintButtons() {
     $("bAuto").classList.toggle("on", st.mode === "auto");
     $("bClear").classList.toggle("on", st.mode === "manual" && st.clear);
+    $("bWelcome").classList.toggle("on", st.mode === "manual" && !st.clear && st.idx === 0);
     $("bScene").textContent = "Scene: " + SCENE_NAMES[st.scene];
     Array.prototype.forEach.call(document.querySelectorAll("#sheetList button"), function (b) {
       b.classList.toggle("on", st.mode === "manual" && !st.clear && +b.getAttribute("data-go") === st.idx);
@@ -471,6 +495,7 @@ body.awake #ui { transform: translateY(0); }
   $("bAuto").onclick = function () { cmd("auto"); };
   $("bScene").onclick = function () { cmd("scene"); };
   $("bList").onclick = function () { $("sheet").classList.add("open"); };
+  $("bWelcome").onclick = function () { cmd("go", 0); };          // hold the welcome title (no loop) until something else is picked
   $("bFull").onclick = function () { toggleFull(); };
 
   // program list sheet
