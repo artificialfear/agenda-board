@@ -2665,7 +2665,7 @@ var qrcode = function() {
   var PRESHOW_ORDER = ["title", "prog0", "prog1", "title", "prog2", "prog3", "title", "etq", "guest"];
   var PRESHOW_SECS = { title: 24, prog0: 13, prog1: 14, prog2: 13, prog3: 14, etq: 13, guest: 14 };
   var SCENES = ["aurora", "crystals", "flake"], SCENE_SECS = 150;
-  var SETTLE_MS = 40000;            // a Now Playing card slides down to the bottom after this long
+  var SETTLE_MS = 0;                // 0 = Now Playing never slides down (Mat 12/9); e.g. 40000 = slide to the bottom after 40 s
   var STATE_KEY = "stage.state", CODE_KEY = "stage.code";
   var REMOTE_PREFIX = "ravenband-stage-v1-";
 
@@ -2812,7 +2812,8 @@ var qrcode = function() {
     void el.offsetWidth;
     el.classList.add("on");
     curEl = el;
-    if (c.cls === "now") settleTimer = setTimeout(function () { if (curEl === el) { el.classList.add("settled"); fitCard(el); } }, SETTLE_MS);
+    // Mat 12/9: the Now Playing card stays big and still for the whole piece (it used to slide down + shrink after 40 s).
+    if (c.cls === "now" && SETTLE_MS > 0) settleTimer = setTimeout(function () { if (curEl === el) { el.classList.add("settled"); fitCard(el); } }, SETTLE_MS);
   }
 
   // scale a card's text to fill FILL_W x FILL_H of the screen (Mat 12/9: readable from the back of the gym);
