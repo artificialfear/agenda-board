@@ -34,6 +34,28 @@
 
 **Next**: get Mat's in-class feedback (warm-ups first live 11/19, jobs card, make-ups); ask about the history scrub.
 
+## 12/9/2026: Concert display, stage.html (separate page; index.html untouched)
+- Mat: portable ViewBoard (same model as the band room) in the gym for the Winterlude concert; didn't want YouTube (network) or
+  someone running it. Chose: runs automatically, manual control as backup (gym has a network, so a phone remote too), no credits
+  roll, Winterlude poster colors (not navy/gold).
+- Source tools/stage/stage.src.html → `python3 tools/stage/build_stage.py` → stage.html (inlines Jost 300–600 from
+  assets/jost-*.woff2 (OFL, assets/JOST-LICENSE.txt), assets/winterlude-flake.webp (cut from the poster PDF's JPEG by color-to-
+  alpha against the per-row background, small stars removed) and ptnet.js). Only lib/peerjs.min.js loads later (remote only).
+- CONCERT block at the top of the source = all concert text (program from Mat's Winter Concert Program doc / Slides
+  1VB9oIh2m49HI0IeJcnc3GTs9nr1v8OzKb8sDJWNS9JI). start "18:00" = board clock; pre-show before, concert scenery after, every day
+  (so it can be tested any time).
+- Auto: pre-show loop PRESHOW_ORDER (title 24 s with countdown inside the last hour, else "Tonight at 6:00 PM"; prog0–3 by
+  band.group; etq; guest), footer countdown on non-title cards. Concert: scenes aurora/crystals/flake rotate every 150 s
+  (SCENES/SCENE_SECS); snow ~62% and slower. No ensemble-by-schedule guessing (a late start would show the wrong band).
+- Manual: ITEMS = title, then per band Up next + each piece, then Thank you. Next from Auto/Scenery = idx+1 (idx kept).
+  State in localStorage stage.state, restored only if < 2 h old. Keys: →/PageDown/Space/Enter, ←/PageUp, B/./W clear, A, S scene,
+  F full screen, Home/End; F5/Esc swallowed (clicker slideshow key must not reload). First tap = full screen (+ 8 s control bar).
+  navigator.wakeLock requested (https only). Remote: PeerJS id ravenband-stage-v1-CODE (stage.code in localStorage), state
+  pushed to every remote on each change; stage-remote.html?c=CODE.
+- Canvas: #aurora ≤480 px wide (CSS-scaled, soft), #fx ≤1920 wide (stars, crystals, snow). Hills = inline SVG.
+- Tests: python3 tests/stage_smoke.py (29, fake clock + ?peerfake=1 remote); old_browser_test scans the stage source.
+- Open: confirm on the real portable board (fonts/perf on the old Chrome, full screen, sleep timer). Spring concert: edit CONCERT.
+
 ## 12/9/2026: Concert Day screen (build 2.41.0, board only; concert was that night)
 - Mat: a Concert Day slide on concert day with his "no questions" rule (ask yourself 5 questions; ask three peers first) +
   abbreviated details. Chose: ALL bands' times (not just the class's own), and replace the agenda slide all class (not

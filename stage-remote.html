@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Concert Display Remote</title>
+<style>
+  /* Phone remote for stage.html (concert display), Mat 12/9/2026. Connects to the board over PeerJS (ptnet.js) with the
+     4-letter code shown in the board's control bar / Program list. Nothing is stored anywhere but the two devices. */
+  @font-face { font-family: "Jost"; font-weight: 400; src: url("assets/jost-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Jost"; font-weight: 500; src: url("assets/jost-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Jost"; font-weight: 600; src: url("assets/jost-latin-600-normal.woff2") format("woff2"); }
+  :root { --deep: #102559; --sky: #1b3a82; --card: #24479a; --line: #3a64ae; --ice: #9cc4f5; --ice2: #cfe2fb; --gold: #efb44c; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--deep); color: #fff; font-family: "Jost", "Segoe UI", Roboto, Arial, sans-serif;
+    -webkit-text-size-adjust: 100%; touch-action: manipulation; }
+  button, input { font: inherit; }
+  button { cursor: pointer; color: #fff; }
+  .top { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; padding: 10px 14px; background: var(--sky);
+    border-bottom: 3px solid var(--gold); }
+  .top h1 { margin: 0; font-weight: 600; font-size: 20px; letter-spacing: .12em; text-transform: uppercase; }
+  .conn { margin-left: auto; font-size: 13px; color: var(--ice2); display: flex; align-items: center; }
+  .conn i { width: 11px; height: 11px; border-radius: 50%; background: #888; margin-right: 6px; }
+  .conn.ok i { background: #3ddc84; box-shadow: 0 0 8px #3ddc84; } .conn.wait i { background: var(--gold); } .conn.err i { background: #ff5a4a; }
+  main { padding: 12px 12px 60px; max-width: 640px; margin: 0 auto; }
+  .card { background: var(--card); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .h { font-weight: 500; font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold); margin-bottom: 4px; }
+  .now { font-weight: 600; font-size: 26px; line-height: 1.15; }
+  .now small { display: block; font-weight: 400; font-size: 14px; color: var(--ice2); margin-top: 4px; }
+  .row { display: flex; margin: 0 -4px; }
+  .row > * { flex: 1; margin: 0 4px; }
+  .nav button { border: 0; border-radius: 16px; padding: 22px 8px; font-weight: 600; font-size: 22px; background: var(--line); }
+  .nav button.next { background: var(--gold); color: var(--deep); flex: 1.6; }
+  .nav button small { display: block; font-weight: 400; font-size: 13px; margin-top: 4px; opacity: .85; }
+  .opts { margin-top: 10px; }
+  .opts button { border: 2px solid var(--line); background: var(--sky); border-radius: 12px; padding: 12px 4px; font-size: 15px; }
+  .opts button.on { background: var(--gold); border-color: var(--gold); color: var(--deep); font-weight: 600; }
+  .list h3 { margin: 14px 2px 6px; font-weight: 500; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: var(--ice); }
+  .list button { display: block; width: 100%; text-align: left; border: 0; border-radius: 10px; padding: 12px 14px; margin: 4px 0;
+    background: var(--sky); font-size: 17px; }
+  .list button.stage { color: var(--ice2); font-size: 15px; }
+  .list button.on { background: var(--gold); color: var(--deep); font-weight: 600; }
+  .join { text-align: center; padding: 30px 10px; }
+  .join input { width: 9ch; text-align: center; font-size: 34px; letter-spacing: .25em; text-transform: uppercase; padding: 8px;
+    border-radius: 12px; border: 2px solid var(--line); background: var(--sky); color: #fff; }
+  .join button { display: block; margin: 16px auto 0; border: 0; border-radius: 12px; padding: 14px 30px; background: var(--gold); color: var(--deep);
+    font-weight: 600; font-size: 18px; }
+  .join p { color: var(--ice2); }
+  .hide { display: none; }
+</style>
+</head>
+<body>
+<div class="top"><h1>Concert Remote</h1><div class="conn wait" id="conn"><i></i><span>Not connected</span></div></div>
+<main>
+  <div class="card join" id="join">
+    <p>Enter the code from the board<br>(tap the board, the code is in the bottom bar)</p>
+    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <button id="go">Connect</button>
+  </div>
+  <div id="app" class="hide">
+    <div class="card"><div class="h" id="modeH">On the board</div><div class="now" id="now">...</div></div>
+    <div class="row nav">
+      <button id="prev">&#9664; Back</button>
+      <button id="next" class="next">Next &#9654;<small id="nextL"></small></button>
+    </div>
+    <div class="row opts">
+      <button id="auto">Auto</button>
+      <button id="clear">Scenery only</button>
+      <button id="scene">Scene</button>
+    </div>
+    <div class="list" id="list"></div>
+  </div>
+</main>
+<script src="ptnet.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PREFIX = "ravenband-stage-v1-";
+  var SCENE_NAMES = { rotate: "Scene: Rotate", aurora: "Scene: Lights", crystals: "Scene: Crystals", flake: "Scene: Snowflake" };
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  var peer = null, conn = null, code = null, S = null, listKey = "";
+
+  function setConn(cls, text) { var c = $("conn"); c.className = "conn " + cls; c.lastChild.textContent = text; }
+  function send(c, arg) {
+    if (conn && conn.open) { try { conn.send({ t: "cmd", c: c, arg: arg }); } catch (e) {} }
+    else setConn("err", "Not connected - retrying");
+  }
+  $("prev").onclick = function () { send("prev"); };
+  $("next").onclick = function () { send("next"); };
+  $("auto").onclick = function () { send("auto"); };
+  $("clear").onclick = function () { send("clear"); };
+  $("scene").onclick = function () { send("scene"); };
+  $("list").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (b && b.getAttribute("data-go") !== null) send("go", b.getAttribute("data-go"));
+  });
+
+  function paint() {
+    if (!S) return;
+    var it = S.items[S.idx], last = S.items.length - 1;
+    var auto = S.mode === "auto";
+    $("modeH").textContent = auto ? "Auto" : "Manual";
+    if (auto) $("now").innerHTML = (S.phase === "preshow" ? "Pre-show loop" : "Concert scenery") + "<small>" +
+      (S.phase === "preshow" ? "Countdown to " + esc(S.startLabel) + ", then scenery" : "No titles until you press Next or pick one") + "</small>";
+    else if (S.clear) $("now").innerHTML = "Scenery only<small>Last shown: " + esc(it.label) + "</small>";
+    else $("now").innerHTML = esc(it.label) + (it.band && it.k === "piece" ? "<small>" + esc(it.band) + "</small>" : "");
+    $("nextL").textContent = S.idx < last ? S.items[S.idx + 1].label : "end of the program";
+    $("auto").classList.toggle("on", auto);
+    $("clear").classList.toggle("on", !auto && S.clear);
+    $("scene").textContent = SCENE_NAMES[S.scene] || "Scene";
+    var key = S.items.map(function (x) { return x.label; }).join("|");
+    if (key !== listKey) {
+      listKey = key;
+      var h = "";
+      S.items.forEach(function (x, i) {
+        if (x.k === "title") h += "<h3>Start</h3><button data-go='" + i + "'>Welcome title</button>";
+        else if (x.k === "stage") h += "<h3>" + esc(x.band) + "</h3><button class='stage' data-go='" + i + "'>Up next card</button>";
+        else if (x.k === "thanks") h += "<h3>End</h3><button data-go='" + i + "'>Thank you</button>";
+        else h += "<button data-go='" + i + "'>" + esc(x.label) + "</button>";
+      });
+      $("list").innerHTML = h;
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("#list button"), function (b) {
+      b.classList.toggle("on", !auto && !S.clear && +b.getAttribute("data-go") === S.idx);
+    });
+  }
+
+  function connect() {
+    if (!code) return;
+    setConn("wait", "Connecting to " + code + "...");
+    PTNET.ready(function (ok) {
+      if (!ok) { setConn("err", "Couldn't load (no internet?)"); setTimeout(connect, 5000); return; }
+      if (!peer || peer.destroyed) {
+        peer = PTNET.makePeer();
+        peer.on("error", function (err) {
+          setConn("err", err && err.type === "peer-unavailable" ? "Board " + code + " not found - check the code" : "Connection problem - retrying");
+          setTimeout(function () { if (!conn || !conn.open) dial(); }, 3000);
+        });
+        peer.on("disconnected", function () { try { peer.reconnect(); } catch (e) {} });
+        peer.on("open", dial);
+      } else dial();
+    });
+  }
+  function dial() {
+    if (!peer || peer.destroyed) { connect(); return; }
+    if (conn && conn.open) return;
+    var c = peer.connect(PREFIX + code, { reliable: true });
+    conn = c;
+    c.on("open", function () { setConn("ok", "Connected to " + code); try { c.send({ t: "hello" }); } catch (e) {} });
+    c.on("data", function (d) { if (d && d.t === "state") { S = d; $("join").classList.add("hide"); $("app").classList.remove("hide"); paint(); } });
+    c.on("close", function () { if (conn === c) { setConn("err", "Lost the board - reconnecting"); setTimeout(dial, 2000); } });
+    c.on("error", function () {});
+  }
+  $("go").onclick = function () {
+    var v = $("code").value.trim().toUpperCase();
+    if (!/^[A-Z]{4}$/.test(v)) { $("code").focus(); return; }
+    code = v;
+    try { history.replaceState(null, "", location.pathname + "?c=" + v + (PTNET.FAKE ? "&peerfake=1" : "")); } catch (e) {}
+    connect();
+  };
+  var m = location.search.match(/[?&]c=([A-Za-z]{4})/);
+  if (m) { code = m[1].toUpperCase(); $("code").value = code; connect(); }
+  document.addEventListener("visibilitychange", function () {       // phone woke up: make sure we're still connected
+    if (document.visibilityState === "visible" && code && (!conn || !conn.open)) dial();
+  });
+})();
+</script>
+</body>
+</html>

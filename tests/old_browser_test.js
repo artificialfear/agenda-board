@@ -18,4 +18,12 @@ NEW.concat(['🪺', '🫎', '🪽', '🪶', '❄️‍']).forEach(e => a.ok(!sea
 const concert = fs.readFileSync(path.join(__dirname, '..', 'concert.js'), 'utf8');
 NEW.forEach(e => a.ok(!concert.includes(e), 'concert.js uses ' + e + ' (newer than the ViewBoard emoji font)'));
 ['\\:is\\(', '\\:where\\(', '\\:has\\('].forEach(p => a.ok(!new RegExp(p).test(concert), 'concert.js uses ' + p));
+// 12/9 concert display (stage.html built from tools/stage/stage.src.html)
+const stage = fs.readFileSync(path.join(__dirname, '..', 'tools', 'stage', 'stage.src.html'), 'utf8');
+const stageCss = (stage.match(/<style[^>]*>[\s\S]*?<\/style>/g) || []).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+['\\:is\\(', '\\:where\\(', '\\:has\\(', '(?<![-\\w])aspect-ratio\\s*:', '(?<![-\\w])inset\\s*:', '@container', 'color-mix\\('].forEach(p => {
+  const m = stageCss.match(new RegExp('^.*' + p + '.*$', 'm'));
+  a.ok(!m, 'stage CSS uses ' + p.replace(/\\/g, '') + ' (too new for the ViewBoard): ' + (m && m[0].trim()));
+});
+['?.', '??', '=>'].forEach(t => a.ok(!stage.split('<script>').slice(1).join('').includes(t), 'stage script uses ' + t));
 console.log('old_browser_test: all passed');

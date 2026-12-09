@@ -1,0 +1,785 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Winterlude · Concert Display</title>
+<!-- Concert display (stage.html), Mat 12/9/2026 for the Winterlude winter concert on the portable ViewBoard.
+     BUILT FILE: edit tools/stage/stage.src.html, then run  python3 tools/stage/build_stage.py
+     The build inlines the fonts, the poster snowflake and ptnet.js, so once the page has loaded it needs no network
+     (only the phone remote does). The board browser is about Chrome 87: no :is()/:where()/:has(), aspect-ratio, inset,
+     emoji newer than 2016. -->
+<style>
+/*INLINE-FONTS*/
+:root {
+  --sky1: #1b3a82; --sky2: #234791; --sky3: #2b55a3;
+  --hill1: #3a64ae; --hill2: #456fb9;
+  --ice: #9cc4f5; --ice2: #cfe2fb; --gold: #efb44c; --white: #ffffff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body {
+  background: linear-gradient(180deg, #172f6e 0%, var(--sky1) 30%, var(--sky2) 62%, var(--sky3) 100%);
+  color: var(--white); font-family: "Jost", "Segoe UI", Roboto, Arial, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+body.idle { cursor: none; }
+.layer { position: fixed; top: 0; left: 0; width: 100%; height: 100%; }
+#aurora { opacity: 1; }
+#hills { position: fixed; left: 0; right: 0; bottom: 0; width: 100%; height: 24vh; }
+#fx { pointer-events: none; }
+
+/* big slowly turning poster snowflake (the "Snowflake" scene) */
+#bigWrap { display: flex; align-items: center; justify-content: center; opacity: 0; transition: opacity 6s ease; pointer-events: none; }
+#bigWrap.on { opacity: 1; }
+#bigWrap .glow { position: absolute; width: 90vmin; height: 90vmin; border-radius: 50%;
+  background: radial-gradient(circle, rgba(239,180,76,.20) 0%, rgba(156,196,245,.10) 35%, rgba(0,0,0,0) 68%);
+  animation: pulse 9s ease-in-out infinite; }
+#bigWrap img { width: 78vmin; height: 78vmin; animation: spin 360s linear infinite; opacity: .92; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes pulse { 0%, 100% { opacity: .55; transform: scale(.94); } 50% { opacity: 1; transform: scale(1.04); } }
+
+/* ---------- cards (text screens) ---------- */
+#cards { pointer-events: none; }
+.card { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 1.4s ease; text-align: center; padding: 6vh 6vw 10vh; }
+.card.on { opacity: 1; }
+.card .veil { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+  background: radial-gradient(ellipse at 50% 48%, rgba(12,30,80,.55) 0%, rgba(12,30,80,.28) 45%, rgba(12,30,80,0) 75%); }
+.card .inner { position: relative; max-width: 88vw; transition: transform 2.2s ease; }
+.ts { text-shadow: 0 .25vmin 1.6vmin rgba(8,22,64,.75); }
+.kicker { font-weight: 500; letter-spacing: .32em; text-transform: uppercase; font-size: 3.1vmin; color: var(--ice); }
+.kicker.gold { color: var(--gold); }
+.big { font-weight: 500; font-size: 10vmin; line-height: 1.05; margin: 1.6vmin 0 1.4vmin; }
+.mid { font-weight: 400; font-size: 4.6vmin; line-height: 1.25; }
+.sm { font-weight: 300; font-size: 3.2vmin; line-height: 1.35; color: var(--ice2); }
+.gold { color: var(--gold); }
+.rule { width: 14vmin; height: .45vmin; background: var(--gold); border-radius: 1vmin; margin: 2.4vmin auto; }
+
+/* title (poster) card */
+.title .inner { display: flex; align-items: center; justify-content: center; max-width: 94vw; }
+.title .txt { text-align: center; padding-right: 3vw; }
+.title .pres { font-weight: 500; letter-spacing: .34em; font-size: 3.4vmin; text-transform: uppercase; color: var(--ice2); }
+.title .word { font-weight: 600; font-size: 15.5vmin; letter-spacing: .05em; line-height: 1; margin: 1.8vmin 0 1.2vmin; }
+.title .tag { font-weight: 300; font-size: 5.2vmin; }
+.title .tag b { font-weight: 500; color: var(--gold); }
+.title .when { margin-top: 5vmin; display: inline-block; padding: 1.4vmin 4vmin; border-radius: 6vmin;
+  background: rgba(255,255,255,.12); border: .3vmin solid rgba(255,255,255,.35); font-weight: 500; font-size: 4.2vmin; }
+.title .when .cd { color: var(--gold); font-weight: 600; }
+.title .flake { width: 62vmin; height: 62vmin; flex: none; animation: spin 300s linear infinite; }
+
+/* program card */
+.prog table { border-collapse: collapse; margin: 3vmin auto 0; font-size: 4.2vmin; }
+.prog td { padding: .9vmin 1.6vmin; text-align: left; white-space: nowrap; }
+.prog td.c { text-align: right; color: var(--ice); font-weight: 300; padding-left: 6vmin; }
+.prog tr.sub td { padding-top: 3vmin; font-size: 3vmin; letter-spacing: .28em; text-transform: uppercase; color: var(--gold); font-weight: 500; text-align: center; }
+
+/* etiquette card */
+.etq ul { list-style: none; margin: 3.6vmin 0 0; padding: 0; text-align: left; display: inline-block; }
+.etq li { font-size: 5vmin; font-weight: 400; margin: 2.2vmin 0; display: flex; align-items: center; }
+.etq li i { flex: none; width: 2.2vmin; height: 2.2vmin; margin-right: 3vmin; background: var(--gold); transform: rotate(45deg); }
+
+/* now playing / up next */
+.now .big { font-size: 11.5vmin; }
+.now .comp { font-weight: 300; font-size: 5.4vmin; color: var(--gold); }
+.now.settled .inner { transform: translateY(27vh) scale(.6); }
+.now.settled .veil { opacity: 0; transition: opacity 2.2s ease; }
+.next .line { margin-top: 3vmin; }
+.next .pieces { margin-top: 3.4vmin; font-size: 3.7vmin; font-weight: 400; color: var(--ice2); line-height: 1.5; }
+.next .pieces span { white-space: nowrap; }
+.next .pieces em { font-style: normal; color: var(--gold); padding: 0 .8vmin; }
+.next .inner { max-width: 84vw; }
+
+/* thank-you card */
+.thanks .big { font-size: 11vmin; }
+.thanks .credits { margin-top: 4vmin; }
+
+/* small corner wordmark (concert time) + pre-show countdown footer */
+#mark { position: fixed; left: 3.2vmin; bottom: 2.6vmin; font-weight: 500; letter-spacing: .3em; font-size: 2.4vmin; opacity: 0;
+  transition: opacity 2s ease; text-transform: uppercase; pointer-events: none; }
+#mark span { color: var(--ice2); font-weight: 300; letter-spacing: .12em; text-transform: none; margin-left: 1.6vmin; }
+#mark.on { opacity: .85; }
+#foot { position: fixed; left: 0; right: 0; bottom: 3vmin; text-align: center; font-size: 3.4vmin; font-weight: 500; opacity: 0;
+  transition: opacity 1.4s ease; pointer-events: none; }
+#foot.on { opacity: 1; }
+#foot b { color: var(--gold); font-weight: 600; }
+
+/* ---------- operator controls (touch the board; hidden otherwise) ---------- */
+#ui { position: fixed; left: 0; right: 0; bottom: 0; padding: 1.4vmin 2vmin 2vmin; display: flex; align-items: center; flex-wrap: wrap;
+  justify-content: center; background: rgba(10,22,58,.88); border-top: .3vmin solid var(--gold); transform: translateY(110%);
+  transition: transform .35s ease; font-family: "Jost", Arial, sans-serif; z-index: 20; }
+body.awake #ui { transform: translateY(0); }
+#ui .status { width: 100%; text-align: center; font-size: 2.4vmin; color: var(--ice2); margin-bottom: 1.2vmin; }
+#ui .status b { color: var(--gold); font-weight: 600; }
+#ui button, #sheet button { font: 500 2.5vmin "Jost", Arial, sans-serif; color: #fff; background: #2b4f9c; border: .25vmin solid #5b80c8;
+  border-radius: 1.4vmin; padding: 1.4vmin 2.4vmin; margin: .6vmin; cursor: pointer; }
+#ui button.on, #sheet button.on { background: var(--gold); border-color: var(--gold); color: #12285e; }
+#ui button.go { background: #3a64ae; font-weight: 600; min-width: 22vmin; }
+#ui .code { font-size: 2.2vmin; color: var(--ice2); margin-left: 1.6vmin; }
+#ui .code b { color: var(--gold); letter-spacing: .12em; }
+#sheet { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(8,18,48,.94); z-index: 30; display: none;
+  overflow-y: auto; padding: 3vmin 4vmin 6vmin; }
+#sheet.open { display: block; }
+#sheet h2 { margin: 0 0 1.4vmin; font-weight: 500; font-size: 3.4vmin; letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+#sheet .cols { display: flex; flex-wrap: wrap; }
+#sheet .col { flex: 1 1 40vmin; margin: 0 2vmin 2vmin 0; }
+#sheet .col h3 { margin: 1.6vmin 0 .6vmin; font-weight: 500; font-size: 2.4vmin; color: var(--ice); letter-spacing: .12em; text-transform: uppercase; }
+#sheet .col button { display: block; width: 100%; text-align: left; margin: .5vmin 0; }
+#sheet .col button.stage { background: #1d3a7c; color: var(--ice2); }
+#sheet .top { display: flex; align-items: flex-start; flex-wrap: wrap; margin-bottom: 1vmin; }
+#sheet .top .btns { flex: 1 1 50vmin; }
+#sheet .remote { flex: none; display: flex; align-items: center; background: rgba(255,255,255,.06); border-radius: 1.6vmin; padding: 1.4vmin 2vmin; }
+#sheet .remote .qr { width: 17vmin; height: 17vmin; background: #fff; border-radius: 1vmin; padding: .6vmin; margin-right: 2vmin; }
+#sheet .remote .qr svg { width: 100%; height: 100%; display: block; }
+#sheet .remote p { margin: 0 0 .6vmin; font-size: 2.2vmin; color: var(--ice2); max-width: 40vmin; }
+#sheet .remote p b { color: var(--gold); font-size: 3.4vmin; letter-spacing: .14em; }
+</style>
+</head>
+<body>
+<canvas id="aurora" class="layer"></canvas>
+<svg id="hills" viewBox="0 0 1600 240" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 92 C 220 40 420 40 640 78 C 860 116 1080 120 1300 80 C 1420 58 1520 52 1600 60 L1600 240 L0 240 Z" fill="#3a64ae"/>
+  <path d="M0 160 C 260 120 520 118 800 146 C 1080 174 1340 170 1600 136 L1600 240 L0 240 Z" fill="#456fb9"/>
+</svg>
+<div id="bigWrap" class="layer"><div class="glow"></div><img class="flakeImg" alt=""></div>
+<canvas id="fx" class="layer"></canvas>
+<div id="cards" class="layer"></div>
+<div id="mark"></div>
+<div id="foot"></div>
+
+<div id="ui">
+  <div class="status" id="status"></div>
+  <button id="bPrev">&#9664; Back</button>
+  <button id="bNext" class="go">Next &#9654;</button>
+  <button id="bList">Program list</button>
+  <button id="bClear">Scenery only</button>
+  <button id="bAuto">Auto</button>
+  <button id="bScene">Scene: Rotate</button>
+  <button id="bFull">Full screen</button>
+  <span class="code" id="codeChip"></span>
+</div>
+
+<div id="sheet">
+  <div class="top">
+    <div class="btns">
+      <h2>Jump to</h2>
+      <button data-cmd="auto">Auto</button>
+      <button data-cmd="clear">Scenery only</button>
+      <button data-go="0">Welcome title</button>
+      <button data-go="last">Thank you</button>
+      <button data-cmd="close">Close</button>
+    </div>
+    <div class="remote" id="remoteBox"></div>
+  </div>
+  <div class="cols" id="sheetList"></div>
+</div>
+
+<script>
+/*INLINE-PTNET*/
+</script>
+<script>
+(function () {
+  "use strict";
+  // ======================= CONCERT DATA (edit this block for the next concert) =======================
+  var CONCERT = {
+    presenter: "STEM Raven Band presents",
+    title: "Winterlude",
+    tagline: "An Evening of Winter &amp; <b>Joy</b>",
+    start: "18:00",                 // board clock: pre-show (countdown) before this, concert scenery after
+    startLabel: "6:00 PM",
+    place: "STEM Gym",
+    bands: [
+      { name: "6th Grade Beginning Band", group: 0, pieces: [
+        ["Hot Cross Buns", "Traditional"], ["Merrily We Roll Along", "Traditional"], ["Good King Wenceslas", "Traditional"],
+        ["Jolly Old St. Nicholas", "Traditional"], ["The Dreidel Song", "Jewish Folk Song"]] },
+      { name: "6th Grade Intermediate Band", group: 1, pieces: [
+        ["Synergy March", "William Owens"], ["Snowstorm", "Brian Bankston"], ["Turbo Rock", "Michael Sweeney"]] },
+      { name: "6th Grade Combined Bands", group: 1, pieces: [["Jingle Bells", "James Lord Pierpont"]] },
+      { name: "7th Grade Band", group: 2, pieces: [
+        ["Abundant Joy", "Adrian B. Sims"], ["Star-Taker", "Laura Estes"], ["Secret Agent Sugar Plum", "Scott Watson"]] },
+      { name: "8th Grade Advanced Band", group: 3, pieces: [
+        ["Joy", "Frank Ticheli"], ["March of the Frost Giants", "Randall D. Standridge"], ["Nevesxis", "JaRod Hall"],
+        ["A Cartoon Christmas", "Michael Story"]] }
+    ],
+    etiquette: ["Please silence your phones", "Enter and exit between pieces", "Applause is welcome after each piece"],
+    guest: { lead: "A special thank you to our guest musician", name: "Mr. Jimmy Hendricks",
+      lines: ["Principal Tuba, Savannah Philharmonic", "Band Director, Isle of Hope K-8 School"] },
+    thanks: { head: "Thank you for joining us!", sub: "Have a wonderful winter break",
+      credits: ["Band Director: Mr. Mathew Graham", "Principal: Mrs. Mary Ann Lamberth", "Assistant Principal: Mrs. Daria Grant"] }
+  };
+  // ===================================================================================================
+  var FLAKE = "/*INLINE-FLAKE*/";
+  var PRESHOW_ORDER = ["title", "prog0", "prog1", "title", "prog2", "prog3", "title", "etq", "guest"];
+  var PRESHOW_SECS = { title: 24, prog0: 13, prog1: 14, prog2: 13, prog3: 14, etq: 13, guest: 14 };
+  var SCENES = ["aurora", "crystals", "flake"], SCENE_SECS = 150;
+  var SETTLE_MS = 40000;            // a Now Playing card slides down to the bottom after this long
+  var STATE_KEY = "stage.state", CODE_KEY = "stage.code";
+  var REMOTE_PREFIX = "ravenband-stage-v1-";
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function load(k) { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  Array.prototype.forEach.call(document.querySelectorAll(".flakeImg"), function (im) { im.src = FLAKE; });
+
+  // ---------- the show order (what Next / Back step through) ----------
+  var ITEMS = [{ k: "title", label: "Welcome title" }];
+  CONCERT.bands.forEach(function (b, bi) {
+    ITEMS.push({ k: "stage", b: bi, label: "Up next: " + b.name });
+    b.pieces.forEach(function (p, pi) { ITEMS.push({ k: "piece", b: bi, p: pi, label: p[0] }); });
+  });
+  ITEMS.push({ k: "thanks", label: "Thank you" });
+
+  // ---------- state ----------
+  var st = { mode: "auto", idx: 0, clear: false, scene: "rotate", at: Date.now() };
+  var saved = load(STATE_KEY);
+  if (saved && Date.now() - (saved.at || 0) < 2 * 3600 * 1000) {   // a reload during the concert keeps its place; an old test run doesn't
+    st.mode = saved.mode === "manual" ? "manual" : "auto";
+    st.idx = Math.max(0, Math.min(ITEMS.length - 1, +saved.idx || 0));
+    st.clear = !!saved.clear;
+    st.scene = SCENES.indexOf(saved.scene) >= 0 ? saved.scene : "rotate";
+  }
+  function persist() { st.at = Date.now(); save(STATE_KEY, st); }
+
+  function startToday(now) {
+    var hm = CONCERT.start.split(":"), d = new Date(now.getTime());
+    d.setHours(+hm[0], +hm[1], 0, 0);
+    return d;
+  }
+  function isPreshow(now) { return now < startToday(now); }
+  function countdownText(now) {
+    var ms = startToday(now) - now;
+    if (ms <= 0) return "";
+    var s = Math.ceil(ms / 1000);
+    if (s > 3600) return "";
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+  function whenHtml(now) {
+    var cd = countdownText(now);
+    if (cd) return "The concert begins in <span class='cd' data-cd>" + cd + "</span>";
+    if (isPreshow(now)) return "Tonight at " + CONCERT.startLabel + " &middot; " + esc(CONCERT.place);
+    return "";
+  }
+
+  // ---------- card builders: each returns {key, cls, html} ----------
+  function cardTitle(now) {
+    var w = whenHtml(now);
+    return { key: "title", cls: "title", html:
+      "<div class='txt ts'><div class='pres'>" + esc(CONCERT.presenter) + "</div><div class='word'>" + esc(CONCERT.title.toUpperCase()) +
+      "</div><div class='tag'>" + CONCERT.tagline + "</div>" + (w ? "<div class='when' data-when>" + w + "</div>" : "") +
+      "</div><img class='flake' src='" + FLAKE + "' alt=''>" };
+  }
+  function cardProg(g) {
+    var rows = "", first = null;
+    CONCERT.bands.forEach(function (b) {
+      if (b.group !== g) return;
+      if (first === null) first = b.name;
+      else rows += "<tr class='sub'><td colspan='2'>" + esc(b.name) + "</td></tr>";
+      b.pieces.forEach(function (p) { rows += "<tr><td>" + esc(p[0]) + "</td><td class='c'>" + esc(p[1]) + "</td></tr>"; });
+    });
+    return { key: "prog" + g, cls: "prog", html: "<div class='ts'><div class='kicker gold'>Tonight&rsquo;s Program</div><div class='big' style='font-size:8vmin'>" +
+      esc(first) + "</div><table>" + rows + "</table></div>" };
+  }
+  function cardEtq() {
+    return { key: "etq", cls: "etq", html: "<div class='ts'><div class='kicker gold'>Welcome to " + esc(CONCERT.title) + "</div><ul>" +
+      CONCERT.etiquette.map(function (t) { return "<li><i></i>" + esc(t) + "</li>"; }).join("") + "</ul></div>" };
+  }
+  function cardGuest() {
+    var g = CONCERT.guest;
+    return { key: "guest", cls: "guest", html: "<div class='ts'><div class='kicker gold'>" + esc(g.lead) + "</div><div class='big'>" + esc(g.name) +
+      "</div><div class='rule'></div>" + g.lines.map(function (l) { return "<div class='mid' style='font-weight:300'>" + esc(l) + "</div>"; }).join("") + "</div>" };
+  }
+  function cardStage(bi) {
+    var b = CONCERT.bands[bi];
+    return { key: "stage" + bi, cls: "next", html: "<div class='ts'><div class='kicker gold'>Up next</div><div class='big'>" + esc(b.name) +
+      "</div><div class='sm line'>Please stay seated while our next band takes the stage</div><div class='pieces'>" +
+      b.pieces.map(function (p, i) { return "<span>" + esc(p[0]) + (i < b.pieces.length - 1 ? " <em>&#10022;</em>" : "") + "</span>"; }).join(" ") +
+      "</div></div>" };
+  }
+  function cardPiece(bi, pi) {
+    var b = CONCERT.bands[bi], p = b.pieces[pi];
+    return { key: "piece" + bi + "-" + pi, cls: "now", html: "<div class='ts'><div class='kicker'>Now playing &middot; " + esc(b.name) +
+      "</div><div class='big'>" + esc(p[0]) + "</div><div class='comp'>" + esc(p[1]) + "</div></div>" };
+  }
+  function cardThanks() {
+    var t = CONCERT.thanks;
+    return { key: "thanks", cls: "thanks", html: "<div class='ts'><div class='kicker gold'>" + esc(CONCERT.presenter.replace(/ presents$/i, "")) +
+      " &middot; " + esc(CONCERT.title) + "</div><div class='big'>" + esc(t.head) + "</div><div class='mid'>" + esc(t.sub) +
+      "</div><div class='rule'></div><div class='sm credits'>" + t.credits.map(esc).join(" &nbsp;&middot;&nbsp; ") +
+      "<br>Special thanks to our guest musician, " + esc(CONCERT.guest.name) + "</div></div>" };
+  }
+  function cardFor(item, now) {
+    if (item.k === "title") return cardTitle(now);
+    if (item.k === "stage") return cardStage(item.b);
+    if (item.k === "piece") return cardPiece(item.b, item.p);
+    if (item.k === "thanks") return cardThanks();
+    return null;
+  }
+  function preshowCard(key, now) {
+    if (key === "title") return cardTitle(now);
+    if (key === "etq") return cardEtq();
+    if (key === "guest") return cardGuest();
+    return cardProg(+key.slice(4));
+  }
+
+  // ---------- showing cards (cross-fade) ----------
+  var cardsEl = $("cards"), curKey = null, curEl = null, settleTimer = null;
+  function showCard(c) {
+    var key = c ? c.key : null;
+    if (key === curKey) return;
+    curKey = key;
+    clearTimeout(settleTimer);
+    if (curEl) {
+      var old = curEl;
+      old.classList.remove("on");
+      setTimeout(function () { if (old.parentNode) old.parentNode.removeChild(old); }, 1600);
+    }
+    curEl = null;
+    if (!c) return;
+    var el = document.createElement("div");
+    el.className = "card " + c.cls;
+    el.setAttribute("data-key", c.key);
+    el.innerHTML = "<div class='veil'></div><div class='inner'>" + c.html + "</div>";
+    cardsEl.appendChild(el);
+    void el.offsetWidth;
+    el.classList.add("on");
+    curEl = el;
+    if (c.cls === "now") settleTimer = setTimeout(function () { if (curEl === el) el.classList.add("settled"); }, SETTLE_MS);
+  }
+
+  // ---------- what should be on screen right now ----------
+  var pre = { i: 0, until: 0 };
+  var view = { phase: "", card: null };
+  function compute(now) {
+    if (st.mode === "auto") {
+      if (isPreshow(now)) {
+        var t = now.getTime();
+        if (!pre.until) pre.until = t + PRESHOW_SECS[PRESHOW_ORDER[0]] * 1000;
+        while (t >= pre.until) { pre.i = (pre.i + 1) % PRESHOW_ORDER.length; pre.until += PRESHOW_SECS[PRESHOW_ORDER[pre.i]] * 1000; }
+        return { phase: "preshow", card: preshowCard(PRESHOW_ORDER[pre.i], now) };
+      }
+      pre.until = 0; pre.i = 0;
+      return { phase: "concert", card: null };
+    }
+    if (st.clear) return { phase: "manual", card: null };
+    return { phase: "manual", card: cardFor(ITEMS[st.idx], now) };
+  }
+
+  var lastStatus = "";
+  function render() {
+    var now = new Date();
+    view = compute(now);
+    showCard(view.card);
+    // live countdown text inside an open title card
+    if (curEl && curKey === "title") {
+      var cdEl = curEl.querySelector("[data-cd]"), cd = countdownText(now);
+      if (cdEl && cd) cdEl.textContent = cd;
+      var wEl = curEl.querySelector("[data-when]");
+      if (wEl && !cd && !isPreshow(now)) wEl.style.display = "none";
+      if (!wEl && cd) { curKey = null; showCard(view.card); }        // countdown starts inside the last hour: redraw once
+    }
+    // footer countdown on pre-show info cards
+    var foot = $("foot"), showFoot = view.phase === "preshow" && curKey !== "title";
+    if (showFoot) {
+      var cd2 = countdownText(now);
+      foot.innerHTML = cd2 ? "The concert begins in <b>" + cd2 + "</b>" : "Tonight at " + CONCERT.startLabel + " &middot; " + esc(CONCERT.place);
+    }
+    foot.classList.toggle("on", showFoot);
+    var markOn = !(curKey === "title" || curKey === "thanks" || view.phase === "preshow");
+    $("mark").classList.toggle("on", markOn);
+    var s = statusText(now);
+    if (s !== lastStatus) { lastStatus = s; $("status").innerHTML = s; paintButtons(); broadcast(); }
+  }
+  function statusText(now) {
+    if (st.mode === "auto") {
+      return "<b>AUTO</b> &middot; " + (isPreshow(now) ? "pre-show loop until " + CONCERT.startLabel + ", then concert scenery" : "concert scenery (no titles)") +
+        " &middot; Next &#9654; shows: " + esc(ITEMS[Math.min(st.idx + 1, ITEMS.length - 1)].label);
+    }
+    var cur = st.clear ? "scenery only" : esc(ITEMS[st.idx].label);
+    var nx = st.idx < ITEMS.length - 1 ? esc(ITEMS[st.idx + 1].label) : "(end)";
+    return "<b>MANUAL</b> &middot; Showing: " + cur + " &middot; Next &#9654;: " + nx;
+  }
+  $("mark").innerHTML = esc(CONCERT.title) + "<span>" + esc(CONCERT.presenter.replace(/ presents$/i, "")) + "</span>";
+
+  // ---------- commands (board buttons, keyboard/clicker, phone remote) ----------
+  function cmd(c, arg) {
+    if (c === "next") {
+      st.idx = Math.min(st.idx + 1, ITEMS.length - 1);       // from Auto or Scenery only too: the next item after the last one shown
+      st.mode = "manual"; st.clear = false;
+    } else if (c === "prev") {
+      if (st.mode === "manual" && !st.clear) st.idx = Math.max(st.idx - 1, 0);
+      st.mode = "manual"; st.clear = false;
+    } else if (c === "go") {
+      var i = arg === "last" ? ITEMS.length - 1 : +arg;
+      if (isNaN(i) || i < 0 || i >= ITEMS.length) return;
+      st.idx = i; st.mode = "manual"; st.clear = false;
+    } else if (c === "clear") {
+      st.mode = "manual"; st.clear = true;
+    } else if (c === "auto") {
+      st.mode = "auto"; st.clear = false;
+    } else if (c === "scene") {
+      st.scene = arg === "rotate" || SCENES.indexOf(arg) >= 0 ? arg : nextSceneSetting();
+      sceneClock.until = 0;
+    } else return;
+    persist();
+    lastStatus = "";
+    render();
+  }
+  function nextSceneSetting() {
+    var opts = ["rotate"].concat(SCENES);
+    return opts[(opts.indexOf(st.scene) + 1) % opts.length];
+  }
+  var SCENE_NAMES = { rotate: "Rotate", aurora: "Northern lights", crystals: "Snow crystals", flake: "Snowflake" };
+  function paintButtons() {
+    $("bAuto").classList.toggle("on", st.mode === "auto");
+    $("bClear").classList.toggle("on", st.mode === "manual" && st.clear);
+    $("bScene").textContent = "Scene: " + SCENE_NAMES[st.scene];
+    Array.prototype.forEach.call(document.querySelectorAll("#sheetList button"), function (b) {
+      b.classList.toggle("on", st.mode === "manual" && !st.clear && +b.getAttribute("data-go") === st.idx);
+    });
+  }
+
+  $("bPrev").onclick = function () { cmd("prev"); };
+  $("bNext").onclick = function () { cmd("next"); };
+  $("bClear").onclick = function () { cmd("clear"); };
+  $("bAuto").onclick = function () { cmd("auto"); };
+  $("bScene").onclick = function () { cmd("scene"); };
+  $("bList").onclick = function () { $("sheet").classList.add("open"); };
+  $("bFull").onclick = function () { toggleFull(); };
+
+  // program list sheet
+  (function () {
+    var html = "", col = "";
+    ITEMS.forEach(function (it, i) {
+      if (it.k === "stage") {
+        if (col) html += "<div class='col'>" + col + "</div>";
+        col = "<h3>" + esc(CONCERT.bands[it.b].name) + "</h3>";
+        col += "<button class='stage' data-go='" + i + "'>Up next card</button>";
+      } else if (it.k === "piece") col += "<button data-go='" + i + "'>" + esc(it.label) + "</button>";
+    });
+    if (col) html += "<div class='col'>" + col + "</div>";
+    $("sheetList").innerHTML = html;
+  })();
+  $("sheet").addEventListener("click", function (e) {
+    var b = e.target.closest ? e.target.closest("button") : null;
+    if (!b) return;
+    if (b.getAttribute("data-go") !== null) cmd("go", b.getAttribute("data-go"));
+    var c = b.getAttribute("data-cmd");
+    if (c && c !== "close") cmd(c);
+    $("sheet").classList.remove("open");
+  });
+
+  // keyboard / presenter clicker (clickers send PageDown/PageUp, B or "." for blank, F5/Esc for the slideshow key)
+  document.addEventListener("keydown", function (e) {
+    var k = e.key;
+    if (k === "ArrowRight" || k === "PageDown" || k === " " || k === "Enter" || k === "ArrowDown") { cmd("next"); e.preventDefault(); }
+    else if (k === "ArrowLeft" || k === "PageUp" || k === "ArrowUp" || k === "Backspace") { cmd("prev"); e.preventDefault(); }
+    else if (k === "b" || k === "B" || k === "." || k === "w" || k === "W") { cmd("clear"); e.preventDefault(); }
+    else if (k === "a" || k === "A") cmd("auto");
+    else if (k === "s" || k === "S") cmd("scene");
+    else if (k === "f" || k === "F") toggleFull();
+    else if (k === "Home") cmd("go", 0);
+    else if (k === "End") cmd("go", "last");
+    else if (k === "F5" || k === "Escape") { e.preventDefault(); }     // the clicker's slideshow key must not reload the page
+  });
+
+  // touch: any tap shows the control bar for 8 s; the first tap also goes full screen
+  var wakeT = null, triedFull = false;
+  function wake() {
+    document.body.classList.add("awake");
+    document.body.classList.remove("idle");
+    clearTimeout(wakeT);
+    wakeT = setTimeout(function () {
+      if ($("sheet").classList.contains("open")) { wake(); return; }
+      document.body.classList.remove("awake");
+      document.body.classList.add("idle");
+    }, 8000);
+  }
+  document.addEventListener("pointerdown", function () {
+    wake();
+    if (!triedFull && !window.__stageNoFull) { triedFull = true; if (!document.fullscreenElement) toggleFull(); }
+  }, true);
+  document.addEventListener("mousemove", function () { document.body.classList.remove("idle"); });
+  function toggleFull() {
+    var el = document.documentElement;
+    try {
+      if (!document.fullscreenElement) { var p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (p && p.catch) p.catch(function () {}); }
+      else (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    } catch (e) {}
+  }
+  setTimeout(function () { if (!document.body.classList.contains("awake")) document.body.classList.add("idle"); }, 3000);
+
+  // keep the screen on (works over https; ignored where unsupported)
+  var lock = null;
+  function keepAwake() {
+    try {
+      if (navigator.wakeLock && document.visibilityState === "visible" && !lock) {
+        navigator.wakeLock.request("screen").then(function (l) { lock = l; l.addEventListener("release", function () { lock = null; }); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", keepAwake);
+  keepAwake();
+  setInterval(keepAwake, 60000);
+
+  // ======================= SCENERY (canvas) =======================
+  var auroraC = $("aurora"), ax = auroraC.getContext("2d");
+  var fxC = $("fx"), fx = fxC.getContext("2d");
+  var W = 0, H = 0, AW = 0, AH = 0, S = 1;
+  function resize() {
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var k = Math.min(1, 1920 / vw);
+    W = fxC.width = Math.round(vw * k); H = fxC.height = Math.round(vh * k);
+    S = H / 1080;
+    var ka = Math.min(1, 480 / vw);
+    AW = auroraC.width = Math.round(vw * ka); AH = auroraC.height = Math.round(vh * ka);
+    makeStars(); makeSnow();
+  }
+
+  // soft dot sprite for snow
+  var dot = document.createElement("canvas"); dot.width = dot.height = 32;
+  (function () {
+    var g = dot.getContext("2d"), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+    gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.45, "rgba(255,255,255,.85)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 32, 32);
+  })();
+
+  var stars = [], flakes = [];
+  function makeStars() {
+    stars = [];
+    for (var i = 0; i < 110; i++) stars.push({ x: Math.random() * W, y: Math.random() * H * .68, r: (.6 + Math.random() * 1.4) * S,
+      ph: Math.random() * 6.28, sp: .4 + Math.random() * 1.6, b: .35 + Math.random() * .6 });
+  }
+  function newFlake(top) {
+    var z = Math.pow(Math.random(), 1.6);              // more small far-away flakes than big near ones
+    return { x: Math.random() * W, y: top ? -10 : Math.random() * H, z: z, r: (2 + z * 7) * S, v: (18 + z * 52) * S,
+      sw: (6 + z * 22) * S, ph: Math.random() * 6.28, fq: .3 + Math.random() * .6, a: .35 + z * .55 };
+  }
+  function makeSnow() { flakes = []; for (var i = 0; i < 220; i++) flakes.push(newFlake(false)); }
+
+  // aurora ribbons: Winterlude ice blues + teal, a touch of violet
+  var RIB = [
+    { col: [80, 230, 205], y: .30, amp: .07, f1: 2.1, f2: 5.3, s1: .07, s2: .11, h: .26 },
+    { col: [120, 185, 255], y: .40, amp: .06, f1: 1.6, f2: 4.1, s1: -.05, s2: .09, h: .22 },
+    { col: [170, 150, 255], y: .22, amp: .05, f1: 2.7, f2: 6.2, s1: .04, s2: -.08, h: .18 }
+  ];
+  RIB.forEach(function (r) {
+    var c = document.createElement("canvas"); c.width = 1; c.height = 128;
+    var g = c.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 128), k = "rgba(" + r.col.join(",") + ",";
+    gr.addColorStop(0, k + "0)"); gr.addColorStop(.55, k + ".25)"); gr.addColorStop(.86, k + ".9)"); gr.addColorStop(.9, k + "1)"); gr.addColorStop(1, k + "0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 1, 128);
+    r.sprite = c;
+  });
+
+  // procedural snow crystals that grow, hold and fade
+  var crystals = [];
+  function makeCrystal() {
+    var R = (70 + Math.random() * 110) * S, segs = [], light = [];
+    segs.push([0, 0, R, 0, 0, 1]);
+    var nb = 3 + Math.floor(Math.random() * 3);
+    for (var i = 0; i < nb; i++) {
+      var p = .22 + (.62 * (i + Math.random() * .6)) / nb, len = R * (.55 - p * .42) * (.7 + Math.random() * .5);
+      var dx = Math.cos(Math.PI / 3) * len, dy = Math.sin(Math.PI / 3) * len, t0 = p, t1 = Math.min(1, p + .35);
+      var arr = Math.random() < .4 ? light : segs;
+      arr.push([p * R, 0, p * R + dx, dy, t0, t1]); arr.push([p * R, 0, p * R + dx, -dy, t0, t1]);
+      if (len > R * .22 && Math.random() < .6) {          // little twigs on the branch
+        var q = .5, bx = p * R + dx * q, by = dy * q, l2 = len * .35;
+        arr.push([bx, by, bx + l2, by, t1 - .1, t1 + .1]); arr.push([bx, -by, bx + l2, -by, t1 - .1, t1 + .1]);
+      }
+    }
+    if (Math.random() < .5) segs.push([R * .9, 0, R * 1.05, R * .09, .9, 1]), segs.push([R * .9, 0, R * 1.05, -R * .09, .9, 1]);
+    var margin = R * 1.2, x0, y0, tries = 0, ok;
+    do {                                                  // keep clear of the crystals already on screen
+      x0 = margin + Math.random() * (W - 2 * margin); y0 = margin * .8 + Math.random() * (H * .78 - margin * 1.6); ok = true;
+      for (var j = 0; j < crystals.length; j++) if (Math.hypot(crystals[j].x - x0, crystals[j].y - y0) < (crystals[j].R + R) * 1.15) ok = false;
+    } while (!ok && ++tries < 12);
+    return { x: x0, y: y0, R: R, segs: segs, light: light,
+      rot: Math.random() * 6.28, vr: (Math.random() - .5) * .05, vy: (4 + Math.random() * 6) * S, age: 0,
+      grow: 9 + Math.random() * 5, hold: 7 + Math.random() * 6, fade: 5 };
+  }
+  function drawSegs(c, list, prog) {
+    for (var i = 0; i < list.length; i++) {
+      var s = list[i], u = (prog - s[4]) / Math.max(.0001, s[5] - s[4]);
+      if (u <= 0) continue;
+      if (u > 1) u = 1;
+      for (var a = 0; a < 6; a++) {
+        var ang = c.rot + a * Math.PI / 3, co = Math.cos(ang), si = Math.sin(ang);
+        var x1 = s[0], y1 = s[1], x2 = x1 + (s[2] - x1) * u, y2 = y1 + (s[3] - y1) * u;
+        fx.moveTo(c.x + x1 * co - y1 * si, c.y + x1 * si + y1 * co);
+        fx.lineTo(c.x + x2 * co - y2 * si, c.y + x2 * si + y2 * co);
+      }
+    }
+  }
+
+  // scene levels ease toward their targets (0..1) so scenes cross-fade
+  var lv = { aurora: 1, crystals: 0, flake: 0 }, sceneClock = { i: 0, until: 0 };
+  function sceneTargets(now) {
+    var s;
+    if (st.scene !== "rotate") s = st.scene;
+    else if (view.phase === "preshow") s = "aurora";
+    else {
+      var t = now.getTime();
+      if (!sceneClock.until) sceneClock.until = t + SCENE_SECS * 1000;
+      if (t >= sceneClock.until) { sceneClock.i = (sceneClock.i + 1) % SCENES.length; sceneClock.until = t + SCENE_SECS * 1000; }
+      s = SCENES[sceneClock.i];
+    }
+    // the big snowflake would fight the poster flake on the title card and the text on other cards
+    var busy = !!curKey;
+    return { aurora: s === "aurora" ? 1 : .25, crystals: s === "crystals" ? 1 : 0, flake: s === "flake" && !busy ? 1 : 0, name: s };
+  }
+
+  var last = 0, T = 0;
+  function frame(ts) {
+    var dt = last ? Math.min(.1, (ts - last) / 1000) : .016;
+    last = ts; T += dt;
+    var now = new Date(), tg = sceneTargets(now);
+    ["aurora", "crystals"].forEach(function (k) { lv[k] += (tg[k] - lv[k]) * Math.min(1, dt * .35); });
+    $("bigWrap").classList.toggle("on", tg.flake > 0);
+    var calm = view.phase === "preshow" ? 1 : .7;      // slower, sparser snow while bands play
+
+    // --- aurora (low-res canvas, CSS scaled = naturally soft) ---
+    ax.clearRect(0, 0, AW, AH);
+    if (lv.aurora > .01) {
+      ax.globalCompositeOperation = "lighter";
+      for (var r = 0; r < RIB.length; r++) {
+        var rb = RIB[r];
+        for (var x = 0; x < AW; x++) {
+          var u = x / AW;
+          var y = AH * (rb.y + rb.amp * (Math.sin(u * rb.f1 * 6.28 + T * rb.s1 * 6.28) + .5 * Math.sin(u * rb.f2 * 6.28 - T * rb.s2 * 6.28)));
+          var h = AH * rb.h * (.75 + .35 * Math.sin(u * 9.4 + T * .23 + r));
+          var shimmer = .55 + .45 * Math.sin(u * 31 + T * (.6 + r * .2)) * Math.sin(u * 7 - T * .17);
+          ax.globalAlpha = Math.max(0, lv.aurora * shimmer * .5);
+          ax.drawImage(rb.sprite, x, y - h * .9, 1.6, h);
+        }
+      }
+      ax.globalAlpha = 1; ax.globalCompositeOperation = "source-over";
+    }
+
+    // --- stars, crystals, snow (front canvas) ---
+    fx.clearRect(0, 0, W, H);
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i], tw = .55 + .45 * Math.sin(T * s.sp + s.ph);
+      fx.globalAlpha = s.b * tw;
+      fx.fillStyle = "#fff";
+      fx.fillRect(s.x - s.r / 2, s.y - s.r / 2, s.r, s.r);
+    }
+    fx.globalAlpha = 1;
+
+    if (lv.crystals > .02 || crystals.length) {
+      if (tg.crystals > .5 && crystals.length < 4 && Math.random() < dt * .5) crystals.push(makeCrystal());
+      fx.lineCap = "round";
+      for (var c = crystals.length - 1; c >= 0; c--) {
+        var cr = crystals[c];
+        cr.age += dt; cr.rot += cr.vr * dt; cr.y += cr.vy * dt;
+        var life = cr.grow + cr.hold + cr.fade;
+        if (tg.crystals < .5 && cr.age < cr.grow + cr.hold) cr.age = cr.grow + cr.hold;   // scene ended: start fading now
+        if (cr.age > life) { crystals.splice(c, 1); continue; }
+        var prog = Math.min(1, cr.age / cr.grow), ease = 1 - Math.pow(1 - prog, 3);
+        var alpha = cr.age < cr.grow + cr.hold ? 1 : 1 - (cr.age - cr.grow - cr.hold) / cr.fade;
+        alpha *= Math.min(1, lv.crystals * 1.5) * .9;
+        fx.globalAlpha = alpha;
+        fx.lineWidth = Math.max(1.5, cr.R * .028);
+        fx.strokeStyle = "#ffffff"; fx.beginPath(); drawSegs(cr, cr.segs, ease); fx.stroke();
+        fx.strokeStyle = "#9cc4f5"; fx.beginPath(); drawSegs(cr, cr.light, ease); fx.stroke();
+        if (prog > .05) {                                 // gold hexagon heart, like the poster flake
+          fx.strokeStyle = "#efb44c"; fx.lineWidth = Math.max(1.2, cr.R * .022); fx.beginPath();
+          var hr = cr.R * .11 * Math.min(1, prog * 3);
+          for (var a = 0; a <= 6; a++) {
+            var an = cr.rot + a * Math.PI / 3 + Math.PI / 6, px = cr.x + hr * Math.cos(an), py = cr.y + hr * Math.sin(an);
+            if (a) fx.lineTo(px, py); else fx.moveTo(px, py);
+          }
+          fx.stroke();
+        }
+      }
+      fx.globalAlpha = 1;
+    }
+
+    var n = Math.round(flakes.length * (calm < 1 ? .62 : 1));
+    for (var f = 0; f < n; f++) {
+      var fl = flakes[f];
+      fl.y += fl.v * dt * calm;
+      fl.ph += fl.fq * dt;
+      var fxp = fl.x + Math.sin(fl.ph) * fl.sw;
+      if (fl.y > H + 12) { flakes[f] = newFlake(true); continue; }
+      fx.globalAlpha = fl.a;
+      fx.drawImage(dot, fxp - fl.r, fl.y - fl.r, fl.r * 2, fl.r * 2);
+    }
+    fx.globalAlpha = 1;
+    requestAnimationFrame(frame);
+  }
+
+  // ======================= PHONE REMOTE (PeerJS, only if the network allows) =======================
+  var conns = [], peer = null, code = null, netState = "off";
+  function stateMsg() {
+    return { t: "state", mode: st.mode, idx: st.idx, clear: st.clear, scene: st.scene, phase: view.phase,
+      items: ITEMS.map(function (it) { return { k: it.k, label: it.label, band: it.b != null ? CONCERT.bands[it.b].name : "" }; }),
+      title: CONCERT.title, startLabel: CONCERT.startLabel };
+  }
+  function broadcast() {
+    var m = null;
+    conns.forEach(function (c) { if (c.open) { try { c.send(m || (m = stateMsg())); } catch (e) {} } });
+  }
+  function paintRemote() {
+    var url = location.href.replace(/[^\/]*([?#].*)?$/, "") + "stage-remote.html";
+    var chip = $("codeChip"), box = $("remoteBox");
+    if (netState === "on") {
+      chip.innerHTML = "Phone remote code: <b>" + code + "</b>" + (conns.length ? " &middot; " + conns.length + " connected" : "");
+      var qr = window.PTNET && PTNET.qrSvg ? PTNET.qrSvg(url + "?c=" + code) : "";
+      box.innerHTML = (qr ? "<div class='qr'>" + qr + "</div>" : "") + "<div><p>Phone remote: scan, or open<br>" + esc(url.replace(/^https?:\/\//, "")) +
+        "</p><p>Code <b>" + code + "</b></p></div>";
+    } else {
+      chip.textContent = netState === "wait" ? "Phone remote: connecting..." : "Phone remote: not available (no internet) - touch / clicker still work";
+      box.innerHTML = "<div><p>" + esc(chip.textContent) + "</p></div>";
+    }
+  }
+  function startNet() {
+    if (!window.PTNET || /[?&]noremote=1\b/.test(location.search)) { netState = "off"; paintRemote(); return; }
+    netState = "wait"; paintRemote();
+    PTNET.ready(function (ok) {
+      if (!ok) { netState = "off"; paintRemote(); setTimeout(startNet, 30000); return; }
+      PTNET.qrReady(function () { paintRemote(); });
+      code = load(CODE_KEY) || PTNET.newCode();
+      var p;
+      try { p = PTNET.makePeer(REMOTE_PREFIX + code); } catch (e) { netState = "off"; paintRemote(); setTimeout(startNet, 30000); return; }
+      peer = p;
+      p.on("open", function () { save(CODE_KEY, code); netState = "on"; paintRemote(); });
+      p.on("connection", function (c) {
+        c.on("open", function () { conns.push(c); paintRemote(); try { c.send(stateMsg()); } catch (e) {} });
+        c.on("data", function (d) {
+          if (!d || typeof d !== "object") return;
+          if (d.t === "cmd") cmd(d.c, d.arg);
+          if (d.t === "cmd" || d.t === "hello") { try { c.send(stateMsg()); } catch (e) {} }
+        });
+        c.on("close", function () { conns = conns.filter(function (x) { return x !== c; }); paintRemote(); });
+        c.on("error", function () {});
+      });
+      p.on("disconnected", function () { try { if (!p.destroyed) p.reconnect(); } catch (e) {} });
+      p.on("error", function (err) {
+        var type = err && err.type;
+        if (type === "peer-unavailable") return;                   // a remote with an old code; ignore
+        try { p.destroy(); } catch (e) {}
+        if (peer !== p) return;
+        peer = null; conns = [];
+        if (type === "unavailable-id") save(CODE_KEY, PTNET.newCode());   // code taken (another tab?): pick a new one
+        netState = "off"; paintRemote();
+        setTimeout(startNet, type === "unavailable-id" ? 500 : 20000);
+      });
+    });
+  }
+
+  // ======================= go =======================
+  window.addEventListener("resize", resize);
+  resize();
+  render();
+  setInterval(render, 500);
+  requestAnimationFrame(frame);
+  setTimeout(startNet, 800);
+  window.__stage = { cmd: cmd, st: st, items: ITEMS, view: function () { return view; }, curKey: function () { return curKey; },
+    net: function () { return { state: netState, code: code, conns: conns.length }; },
+    preshowTo: function (key) { var i = PRESHOW_ORDER.indexOf(key); if (i >= 0) { pre.i = i; pre.until = Date.now() + PRESHOW_SECS[key] * 1000; render(); } } };
+})();
+</script>
+</body>
+</html>
