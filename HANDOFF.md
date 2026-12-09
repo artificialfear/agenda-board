@@ -54,6 +54,9 @@
   pushed to every remote on each change; stage-remote.html?c=CODE.
 - Canvas: #aurora ≤480 px wide (CSS-scaled, soft), #fx ≤1920 wide (stars, crystals, snow). Hills = inline SVG.
 - Tests: python3 tests/stage_smoke.py (29, fake clock + ?peerfake=1 remote); old_browser_test scans the stage source.
+- 1.0.1: Mat saw WINTERLUDE clipped in full screen (title was 15.5vmin + 62vmin flake = only ~24 px spare at 16:9, clipped at
+  16:10). Now 13.5vmin/54vmin and card > .inner > .fit; fitCard() scales .fit to fit 90% x 84% of the screen (on show, resize,
+  fonts.ready). Test: "every card fits" at 1920x1080, 1366x768, 1280x800, 1024x768, 4K (every pre-show card + every item).
 - Open: confirm on the real portable board (fonts/perf on the old Chrome, full screen, sleep timer). Spring concert: edit CONCERT.
 
 ## 12/9/2026: Concert Day screen (build 2.41.0, board only; concert was that night)

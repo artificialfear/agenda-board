@@ -52,6 +52,8 @@ body.idle { cursor: none; }
 .card .veil { position: absolute; top: 0; left: 0; width: 100%; height: 100%;
   background: radial-gradient(ellipse at 50% 48%, rgba(12,30,80,.55) 0%, rgba(12,30,80,.28) 45%, rgba(12,30,80,0) 75%); }
 .card .inner { position: relative; max-width: 88vw; transition: transform 2.2s ease; }
+/* .fit is scaled down by fitCard() when a card is wider/taller than the safe area (old board fonts measure wider) */
+.card .fit { display: inline-block; transform-origin: 50% 50%; }
 .ts { text-shadow: 0 .25vmin 1.6vmin rgba(8,22,64,.75); }
 .kicker { font-weight: 500; letter-spacing: .32em; text-transform: uppercase; font-size: 3.1vmin; color: var(--ice); }
 .kicker.gold { color: var(--gold); }
@@ -62,16 +64,17 @@ body.idle { cursor: none; }
 .rule { width: 14vmin; height: .45vmin; background: var(--gold); border-radius: 1vmin; margin: 2.4vmin auto; }
 
 /* title (poster) card */
-.title .inner { display: flex; align-items: center; justify-content: center; max-width: 94vw; }
+.title .inner { max-width: none; }
+.title .fit { display: flex; align-items: center; justify-content: center; }
 .title .txt { text-align: center; padding-right: 3vw; }
 .title .pres { font-weight: 500; letter-spacing: .34em; font-size: 3.4vmin; text-transform: uppercase; color: var(--ice2); }
-.title .word { font-weight: 600; font-size: 15.5vmin; letter-spacing: .05em; line-height: 1; margin: 1.8vmin 0 1.2vmin; }
+.title .word { font-weight: 600; font-size: 13.5vmin; letter-spacing: .05em; line-height: 1; margin: 1.8vmin 0 1.2vmin; }
 .title .tag { font-weight: 300; font-size: 5.2vmin; }
 .title .tag b { font-weight: 500; color: var(--gold); }
 .title .when { margin-top: 5vmin; display: inline-block; padding: 1.4vmin 4vmin; border-radius: 6vmin;
   background: rgba(255,255,255,.12); border: .3vmin solid rgba(255,255,255,.35); font-weight: 500; font-size: 4.2vmin; }
 .title .when .cd { color: var(--gold); font-weight: 600; }
-.title .flake { width: 62vmin; height: 62vmin; flex: none; animation: spin 300s linear infinite; }
+.title .flake { width: 54vmin; height: 54vmin; flex: none; animation: spin 300s linear infinite; }
 
 /* program card */
 .prog table { border-collapse: collapse; margin: 3vmin auto 0; font-size: 4.2vmin; }
@@ -442,13 +445,26 @@ window.PTNET = (function () {
     var el = document.createElement("div");
     el.className = "card " + c.cls;
     el.setAttribute("data-key", c.key);
-    el.innerHTML = "<div class='veil'></div><div class='inner'>" + c.html + "</div>";
+    el.innerHTML = "<div class='veil'></div><div class='inner'><div class='fit'>" + c.html + "</div></div>";
     cardsEl.appendChild(el);
+    fitCard(el);
     void el.offsetWidth;
     el.classList.add("on");
     curEl = el;
     if (c.cls === "now") settleTimer = setTimeout(function () { if (curEl === el) el.classList.add("settled"); }, SETTLE_MS);
   }
+
+  // shrink a card that doesn't fit inside 90% x 84% of the screen (never grow it)
+  function fitCard(el) {
+    var f = el && el.querySelector(".fit");
+    if (!f) return;
+    f.style.transform = "";
+    var w = Math.max(f.scrollWidth, f.offsetWidth), h = Math.max(f.scrollHeight, f.offsetHeight);
+    var k = Math.min(1, window.innerWidth * .9 / Math.max(1, w), window.innerHeight * .84 / Math.max(1, h));
+    if (k < 1) f.style.transform = "scale(" + k.toFixed(3) + ")";
+  }
+  window.addEventListener("resize", function () { Array.prototype.forEach.call(document.querySelectorAll(".card"), fitCard); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { if (curEl) fitCard(curEl); });
 
   // ---------- what should be on screen right now ----------
   var pre = { i: 0, until: 0 };

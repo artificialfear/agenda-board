@@ -140,15 +140,34 @@ def main():
         check("remote Auto", pg.evaluate("__stage.st.mode") == "auto")
         c.close()
 
-        # ---------- other screen shapes ----------
-        for size, name in (((1366, 768), "17_small"), ((3840, 2160), "18_4k")):
+        # ---------- every card fits (fullscreen 16:9, laptop, 16:10, 4:3, 4K) ----------
+        FITS = """(() => { const card = document.querySelector('.card.on'); if (!card) return 'no card';
+            const els = [card.querySelector('.fit')].concat(Array.from(card.querySelectorAll('.fit *')));
+            for (const e of els) { const r = e.getBoundingClientRect(); if (!r.width) continue;
+              if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1)
+                return (e.className || e.tagName) + ' ' + Math.round(r.left) + ',' + Math.round(r.right) + ' of ' + innerWidth; }
+            return 'ok'; })()"""
+        for size in ((1920, 1080), (1366, 768), (1280, 800), (1024, 768), (3840, 2160)):
             c = ctx_at("2026-12-09T17:20:00", size)
             pg = c.new_page(); pg.on("pageerror", lambda e: errs.append(str(e)))
-            pg.goto(base + "stage.html?noremote=1"); pg.wait_for_timeout(2500)
-            ov = pg.evaluate("""(() => { const r = document.querySelector('.card.on .inner').getBoundingClientRect();
-                 return r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })()""")
-            check(f"title card fits at {size[0]}x{size[1]}", ov)
-            if size[0] == 1366: shot(pg, name)
+            pg.goto(base + "stage.html?noremote=1"); pg.wait_for_timeout(1500)
+            pg.add_style_tag(content=".card { transition: none !important; }")
+            bad = []
+            for key in ("title", "prog0", "prog1", "prog2", "prog3", "etq", "guest"):
+                pg.evaluate("__stage.preshowTo('%s')" % key); pg.wait_for_timeout(250)
+                r = pg.evaluate(FITS)
+                if r != "ok": bad.append(key + ": " + r)
+            for i in range(len(pg.evaluate("__stage.items"))):
+                pg.evaluate("__stage.cmd('go', %d)" % i); pg.wait_for_timeout(150)
+                r = pg.evaluate(FITS)
+                if r != "ok": bad.append(str(i) + ": " + r)
+            check(f"every card fits at {size[0]}x{size[1]}", not bad, "; ".join(bad[:3]))
+            if size == (1920, 1080):
+                pg.evaluate("__stage.cmd('auto')"); pg.evaluate("__stage.preshowTo('title')"); pg.wait_for_timeout(400)
+                shot(pg, "17_title_1080")
+            if size == (1024, 768):
+                pg.evaluate("__stage.cmd('auto')"); pg.evaluate("__stage.preshowTo('title')"); pg.wait_for_timeout(400)
+                shot(pg, "18_title_4x3")
             c.close()
 
         check("no page errors", not errs, "; ".join(errs[:3]))
