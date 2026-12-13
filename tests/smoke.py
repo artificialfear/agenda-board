@@ -227,6 +227,24 @@ def main():
         print(("PASS" if ok else "FAIL"), "MAP schedule: toggle, old settings, pack-up, labels" + ("" if ok else
               f" {[off_shown, off_type, old_shown, pa['open'], pb['open'], date_txt, next_txt, day_sub, form, saved_off, back_on]}"))
         failures += 0 if ok else 1
+        # 2.42.1 (privacy audit 12/13/2026): the closing scores link (holds the ?k= key) is hidden in Settings.
+        key_url = "https://script.google.com/macros/s/X/exec?k=secretkey123"
+        ctx, page = mapctx("2026-12-07T11:50:00", "localStorage.setItem('agendaBoard.settings', JSON.stringify({closingUrl: '" + key_url + "'}))")
+        page.click("#btnMenu"); page.click("#openSettings"); page.wait_for_timeout(200)
+        k_type1 = page.evaluate("sClosing.type"); k_val = page.evaluate("sClosing.value")
+        page.click("#sClosingShow"); k_type2 = page.evaluate("sClosing.type")
+        page.click("#saveSettings"); page.wait_for_timeout(200)
+        k_saved = page.evaluate("JSON.parse(localStorage.getItem('agendaBoard.settings')).closingUrl")
+        page.click("#closeSettings"); page.wait_for_timeout(200)
+        page.click("#btnMenu"); page.click("#openSettings"); page.wait_for_timeout(200)
+        k_type3 = page.evaluate("sClosing.type")
+        k_visible = "secretkey123" in page.inner_text("body")
+        ctx.close()
+        ok = (k_type1 == "password" and k_val == key_url and k_type2 == "text" and k_saved == key_url and k_type3 == "password"
+              and not k_visible)
+        print(("PASS" if ok else "FAIL"), "closing scores link hidden in Settings (2.42.1)" + ("" if ok else
+              f" {[k_type1, k_val, k_type2, k_saved, k_type3, k_visible]}"))
+        failures += 0 if ok else 1
 
         # Manual override: pick 6th during 3rd block, it should stick until 3rd ends, then go automatic
         ctx = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
