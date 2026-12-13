@@ -1,5 +1,5 @@
 /**
- * ClosingScores.gs  v1.16  (Raven Band, 12/3/2026)
+ * ClosingScores.gs  v1.17  (Raven Band, 12/13/2026)
  *
  * Lets the agenda board (the ViewSonic page) put closing rehearsal scores (1-3)
  * into the CLOSING table on each block's Daily Rehearsal slide.
@@ -9,6 +9,9 @@
  *   - Every score is also logged to the "Closing Scores" tab of the Daily Slides content sheet
  *     (one row per date + block + category; a correction replaces the row).
  *   - Every Monday ~4 AM all closing tables are emptied for the new week.
+ *   - v1.17 (Mat 12/13): the IF day rows come from the Raven Band Hub's Settings (IF Day, IF Day After Switch,
+ *     IF Switch Date) so the IF switch is set in ONE place each year; a=config hands them to the board and the
+ *     lesson plan generator. Board Settings rows of the same names are only a backup (Hub unreadable or blank).
  *   - v1.1: the board also reads its settings from the "Board Settings" tab of the same sheet
  *     (Setting | Value), so links can be changed from a laptop instead of typed on the board.
  *   - v1.2: counts for the board (never any student names):
@@ -103,6 +106,8 @@ var CLOSING = {
   VOICES_ID: '1kAZYFWl3nPqLUzw0Fs0flA5AWpLupmm8',  // agenda-voices.json (private Drive folder; holds student names, never shared)
   ADMIN_ID: '1FZRxwbaoUscTIzidpVT1f7xzz1j1XaJgG6fn67y-yyI',     // Admin - Band Ninja (Pass-Off Log)
   TRACKER_ID: '1SMjkABPZx4e1wHdsZ3aRcmyw17SfEYueodGK_UQICIw',   // Band Ninja Tracker (Pass-Off Line, Pass-Off Targets)
+  HUB_ID: '1uy6VzYC09kEKagKUM9pXm7qduuny06wLRWd776cvyRU',       // v1.17: Raven Band Hub sheet, tab Settings (IF day rows)
+  HUB_IF_ROWS: { 'IF Day': 'IF day', 'IF Day After Switch': 'IF day after switch', 'IF Switch Date': 'IF switch date' },
   PTEST_TAB: 'Playing Tests',
   BLOCKS: ['1st', '3rd', '4th', '6th', '7th'],
   SCORES: ['1', '2', '3'],
@@ -252,12 +257,33 @@ function boardSeats_(block, have) {
 function boardSettings_() {
   var sh = SpreadsheetApp.openById(CLOSING.LOG_SHEET_ID).getSheetByName(CLOSING.BOARD_TAB);
   var out = {};
-  if (!sh || sh.getLastRow() < 2) return out;
+  if (!sh || sh.getLastRow() < 2) return boardHubIf_(out);
   sh.getRange(2, 1, sh.getLastRow() - 1, 2).getDisplayValues().forEach(function (r) {
     var k = String(r[0]).trim(), v = String(r[1]).trim();
     if (k && v) out[k] = v;
   });
+  return boardHubIf_(out);
+}
+
+// v1.17: the Hub's IF rows win over Board Settings rows of the same name (any letter case). Saved 10 minutes;
+// a Hub that can't be opened, or a blank Hub row, leaves the Board Settings value (or the board's own) in place.
+function boardHubIf_(out) {
+  var hub = {};
+  try { hub = boardCached_('hubIf1', 600, boardHubIfRead_); } catch (e) { hub = {}; }
+  Object.keys(hub).forEach(function (name) {
+    Object.keys(out).forEach(function (k) { if (k.toLowerCase() === name.toLowerCase()) delete out[k]; });
+    out[name] = hub[name];
+  });
   return out;
+}
+function boardHubIfRead_() {
+  var sh = SpreadsheetApp.openById(CLOSING.HUB_ID).getSheetByName('Settings'), got = {};
+  if (!sh || sh.getLastRow() < 1) return got;
+  sh.getRange(1, 1, sh.getLastRow(), 2).getDisplayValues().forEach(function (r) {
+    var name = CLOSING.HUB_IF_ROWS[String(r[0]).trim()], v = String(r[1]).trim();
+    if (name && v) got[name] = v;
+  });
+  return got;
 }
 
 /** World Map tabs: { songs: [...], composers: [...], countries: [...] }, each row {header: shown value}; blank rows skipped. */

@@ -17,7 +17,9 @@
   if (!B) return;
 
   var DAY_KEY = "agendaBoard.lunchOn";        // { date, "8th": true|false, "7th": true|false } — today's switch, beats the usual days
-  var DEF_DAYS = "Mon, Wed, Thu, Fri";         // 2.14.0: the usual Lunch & Learn days (Board Settings "Lunch & Learn days" wins)
+  // 2.44.0 (Mat 12/13): "Auto" = every weekday except that day's IF day (Lunch & Learn is off on IF days), so it follows
+  // the mid-year IF switch by itself. Board Settings "Lunch & Learn days" wins ("Auto", or a list like "Mon, Wed, Thu, Fri").
+  var DEF_DAYS = "Auto";
   var DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var PACK_MIN = 5;                            // pack-up starts this many minutes before the end
   var GONE_MS = 2 * 60000;                     // "Time for Brain Break!" stays this long after the end
@@ -98,7 +100,20 @@
     });
     return bad ? null : out.sort();
   }
-  function usualDays() { var d = parseDays(B.settings().llDays); return d || parseDays(DEF_DAYS); }
+  function isAuto(v) { return /^\s*auto\b/i.test(String(v || "")) || /\bif\s*day\b/i.test(String(v || "")); }
+  function autoDays(d) {
+    var skip = B.ifDay ? B.ifDay(d || B.now()) : -1;
+    return [1, 2, 3, 4, 5].filter(function (n) { return n !== skip; });
+  }
+  // the usual days for date d (today if left out): the Board Settings list, "Auto", else the built-in default
+  function usualDays(d) {
+    var v = B.settings().llDays;
+    if (isAuto(v)) return autoDays(d);
+    var list = parseDays(v);
+    if (list) return list;
+    return isAuto(DEF_DAYS) ? autoDays(d) : parseDays(DEF_DAYS);
+  }
+  function usingAuto() { var v = B.settings().llDays; return isAuto(v) || (!parseDays(v) && isAuto(DEF_DAYS)); }
   function usualToday() { return usualDays().indexOf(B.now().getDay()) >= 0; }
   function dayOn() { var o = load(DAY_KEY); return o && o.date === today() ? o : { date: today() }; }
   function isOn(g) { var v = dayOn()[g]; return typeof v === "boolean" ? v : usualToday(); }
@@ -259,6 +274,7 @@
       var on = isOn(gr.g), tm = times(gr);
       t.setAttribute("aria-checked", on ? "true" : "false");
       var days = usualDays(), usual = days.length ? days.map(function (d) { return DAY_NAMES[d]; }).join(", ") : "no days";
+      if (usingAuto()) usual += " (every day but the IF day)";
       var changed = on !== usualToday();
       $("llSub" + gr.g).textContent = (on ? "On today: " : "Off today: ") + clock(tm.start) + "–" + clock(tm.end) +
         " (pack up at " + clock(tm.pack) + ") · " + (changed ? "today only, usually " + (usualToday() ? "on" : "off") : "usual days: " + usual);

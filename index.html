@@ -3659,7 +3659,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.43.0";
+  var BUILD = "2.44.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3678,6 +3678,8 @@
 
   // 2.5.0: what ptest.js (Playing Test day) needs from the board
   window.__board = { call: scoresCall, settings: function () { return settings; }, now: now, ymd: ymd,
+    // 2.44.0 (lunch.js "Auto"): the IF day (1 = Mon … 5 = Fri) in effect on date d, after the mid-year switch
+    ifDay: function (d) { return currentIfDay(d || now()); },
     // 2.33.0: on the Club slide key is null (no playing tests / rhythm tap roster for a club); slideKey is what's on screen
     shown: function () { return { key: shownClub ? null : shownKey, ninja: shownNinja, club: shownClub, slideKey: shownKey }; }, test: !!TEST,
     // 2.6.0 (lunch.js): the day's schedule + whether a class is in session by its bell times (no early lead-in)
@@ -3692,7 +3694,7 @@
 </script>
 <script src="ptnet.js?v=2.36.0"></script>
 <script src="ptest.js?v=2.36.0"></script>
-<script src="lunch.js?v=2.36.0"></script>
+<script src="lunch.js?v=2.44.0"></script>
 <script src="rtap.js?v=2.36.0"></script>
 <script src="season.js?v=2.36.0"></script>
 <script src="concert.js?v=2.41.0"></script>
