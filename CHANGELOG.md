@@ -2,6 +2,12 @@
 
 
 
+## 2.43.0 — 2026-12-13 (semester switch)
+- **IF day comes from the sheet.** New Board Settings rows "IF day", "IF day after switch" and "IF switch date" (e.g.
+  Tuesday · Thursday · 1/5/2027) win over the viewboard's own Settings, like the other rows. Before, the switch date was
+  saved only on the viewboard and was blank, so the board would have kept using Tuesday's IF schedule in January.
+  An unreadable value is ignored; a blank row keeps the board's own setting. The built-in switch date is now 2027-01-05.
+
 ## 2.42.1 — 2026-12-13 (privacy audit)
 - **Closing scores link is hidden.** In ☰ → Settings it shows as dots, like a password; 👁 shows it while you paste or check
   it. The key in that link can read class lists and save playing-test scores, and Settings is open on the classroom viewboard.

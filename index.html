@@ -1117,7 +1117,7 @@
     embedUrl: "https://docs.google.com/presentation/d/" + DECK_ID + "/embed",
     ifDay: 2,            // Tuesday (fall 2026)
     ifDayLater: 4,       // Thursday (next semester)
-    switchDate: "",      // set when semester 2 starts, e.g. 2027-01-06
+    switchDate: "2027-01-05", // semester 2 (spring 2027); Board Settings "IF switch date" wins
     mapOn: true,         // 2.40.0: MAP testing schedule on its dates (Settings toggle)
     mapStart: "2026-12-07",
     mapEnd: "2026-12-10",
@@ -2712,14 +2712,36 @@
     "club time": "club", "club link 1": "clubLink1", "club link 2": "clubLink2",
     // 2.41.0 (concert.js): Concert Day screen details; "Concert screen" Off = no screen
     "concert times": "concertTimes", "concert place": "concertPlace", "concert attire": "concertAttire", "concert bring": "concertBring",
-    "concert screen": "concertScreen" };                                 // 2.30.0: season effects in the slide header before the bell
+    "concert screen": "concertScreen",
+    // 2.43.0 (Mat 12/13): IF day + the mid-year switch from the sheet, so the viewboard never has to be set by hand.
+    // A blank row keeps the board's own setting; an unreadable value is ignored (remoteFix returns null).
+    "if day": "ifDay", "if day after switch": "ifDayLater", "if switch date": "switchDate" };
+  var DAY_NUM = { mon: 1, tue: 2, wed: 3, thu: 4, fri: 5 };
+  function remoteFix(key, v) {
+    v = String(v == null ? "" : v).trim();
+    if (key === "ifDay" || key === "ifDayLater") {
+      var d = DAY_NUM[v.toLowerCase().slice(0, 3)];
+      if (!d && /^[1-5]$/.test(v)) d = +v;
+      return d ? d : null;
+    }
+    if (key === "switchDate") {
+      var m = v.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/) || null, y, mo, da;
+      if (m) { y = +m[1]; mo = +m[2]; da = +m[3]; }
+      else if ((m = v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/))) { y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; mo = +m[1]; da = +m[2]; }
+      else return null;
+      if (mo < 1 || mo > 12 || da < 1 || da > 31) return null;
+      return y + "-" + String(mo).padStart(2, "0") + "-" + String(da).padStart(2, "0");
+    }
+    return v;
+  }                                 // 2.30.0: season effects in the slide header before the bell
   function remoteConfig() {
     if (!settings.closingUrl) return;
     scoresCall({ a: "config" }).then(function (j) {
       var cfg = j.config || {}, changed = false;
       Object.keys(cfg).forEach(function (name) {
         var key = REMOTE_SETTINGS[String(name).toLowerCase().trim()];
-        if (key && settings[key] !== cfg[name]) { settings[key] = cfg[name]; changed = true; }
+        var val = key ? remoteFix(key, cfg[name]) : null;
+        if (key && val !== null && settings[key] !== val) { settings[key] = val; changed = true; }
       });
       // 2.19.0: the script leaves out blank rows, so a percussion list that's gone (or emptied) means "no check" for that block
       var have = {}; Object.keys(cfg).forEach(function (n) { have[REMOTE_SETTINGS[String(n).toLowerCase().trim()]] = true; });
@@ -3637,7 +3659,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.42.1";
+  var BUILD = "2.43.0";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
