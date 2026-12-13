@@ -139,7 +139,7 @@ def main():
         net = pg.evaluate("__stage.net()")
         check("board remote is listening (fake peer)", net["state"] == "on" and len(net["code"] or "") == 4, str(net))
         ph = c.new_page(); ph.set_viewport_size({"width": 400, "height": 860}); ph.on("pageerror", lambda e: errs.append(str(e)))
-        ph.goto(base + "stage-remote.html?peerfake=1&c=" + net["code"]); ph.wait_for_timeout(1500)
+        ph.goto(base + "stage-remote.html?peerfake=1&c=" + net["code"] + "&k=" + net["key"]); ph.wait_for_timeout(1500)
         check("remote connects and shows the board state", "Connected" in ph.inner_text("#conn") and "Concert scenery" in ph.inner_text("#now"),
               ph.inner_text("#conn"))
         ph.click("#next"); ph.wait_for_timeout(800)
@@ -155,7 +155,7 @@ def main():
         check("remote Auto", pg.evaluate("__stage.st.mode") == "auto")
         # second route: web relay only (phone on cell data, school firewall blocks the direct link)
         ph2 = c.new_page(); ph2.set_viewport_size({"width": 400, "height": 860}); ph2.on("pageerror", lambda e: errs.append(str(e)))
-        ph2.goto(base + "stage-remote.html?peerfake=1&nopeer=1&c=" + net["code"]); ph2.wait_for_timeout(1500)
+        ph2.goto(base + "stage-remote.html?peerfake=1&nopeer=1&c=" + net["code"] + "&k=" + net["key"]); ph2.wait_for_timeout(1500)
         check("relay-only remote connects", "web relay" in ph2.inner_text("#conn") and "Concert scenery" in ph2.inner_text("#now"),
               ph2.inner_text("#conn"))
         ph2.click("#next"); ph2.wait_for_timeout(800)
@@ -166,6 +166,21 @@ def main():
         check("direct remote also sees the relay's change", "Nevesxis" in ph.inner_text("#now"), ph.inner_text("#now"))
         ph2.click("#auto"); ph2.wait_for_timeout(600)
         check("relay remote Auto (each command once)", pg.evaluate("__stage.st.mode") == "auto")
+        # remote key (12/13/2026): the code alone, or a wrong key, can't see the program or drive the board
+        check("board chip doesn't show the code+key", net["key"] not in pg.inner_text("#codeChip"), pg.inner_text("#codeChip"))
+        before = pg.evaluate("__stage.st.idx"), pg.evaluate("__stage.st.mode")
+        ph3 = c.new_page(); ph3.on("pageerror", lambda e: errs.append(str(e))); ph3.goto(base + "stage-remote.html?peerfake=1&c=" + net["code"]); ph3.wait_for_timeout(1500)
+        check("code only: asks for the whole code, connects to nothing", "missing its key" in ph3.inner_text("#joinMsg") and "hide" not in ph3.get_attribute("#join", "class"),
+              ph3.inner_text("#joinMsg"))
+        ph4 = c.new_page(); ph4.on("pageerror", lambda e: errs.append(str(e))); ph4.goto(base + "stage-remote.html?peerfake=1&c=" + net["code"] + "&k=WRONG2"); ph4.wait_for_timeout(2500)
+        check("wrong key (direct): refused, no program shown", "out of date" in ph4.inner_text("#conn") and "hide" in ph4.get_attribute("#app", "class"), ph4.inner_text("#conn"))
+        ph4.evaluate("document.getElementById('next') && document.getElementById('next').click()"); ph4.wait_for_timeout(800)
+        ph5 = c.new_page(); ph5.on("pageerror", lambda e: errs.append(str(e))); ph5.goto(base + "stage-remote.html?peerfake=1&nopeer=1&c=" + net["code"] + "&k=WRONG2"); ph5.wait_for_timeout(2500)
+        check("wrong key (relay): never connects", "Connected" not in ph5.inner_text("#conn") and "hide" in ph5.get_attribute("#app", "class"), ph5.inner_text("#conn"))
+        ph5.evaluate("document.getElementById('next').click()"); ph5.wait_for_timeout(800)
+        check("wrong keys changed nothing on the board", (pg.evaluate("__stage.st.idx"), pg.evaluate("__stage.st.mode")) == before)
+        ph6 = c.new_page(); ph6.on("pageerror", lambda e: errs.append(str(e))); ph6.goto(base + "stage-remote.html?peerfake=1"); ph6.fill("#code", net["code"] + "-" + net["key"]); ph6.click("#go"); ph6.wait_for_timeout(1800)
+        check("typing the whole code connects", "Connected" in ph6.inner_text("#conn"), ph6.inner_text("#conn"))
         c.close()
 
         # ---------- every card fits (fullscreen 16:9, laptop, 16:10, 4:3, 4K) ----------

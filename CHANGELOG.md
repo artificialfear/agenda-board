@@ -3,6 +3,9 @@
 
 
 ## 2.44.0 — 2026-12-13 (one place for the IF switch)
+- **Concert display remote needs its key.** The QR / remote panel now carries a secret key with the 4-letter code (shown as
+  one "ABCD-K7Q2MX" pair, never in the bottom-bar chip). The code alone, or an old link, gets no program and can't change
+  slides: the direct link says hello with the key first, and the web relay's ntfy.sh channel is named from code + key.
 - **The IF day now comes from the Raven Band Hub.** ClosingScores v1.17 reads Hub Settings → IF Day, IF Day After Switch,
   IF Switch Date and hands them to the board (and the lesson plan generator) through a=config. Board Settings rows of the
   same names are only a backup now (used if the Hub can't be read or its row is blank).
