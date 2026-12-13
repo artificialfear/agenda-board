@@ -709,6 +709,34 @@ def main():
         failures += 0 if ok else 1
         ctx.close()
 
+        # 2.43.0 (Mat 12/13): IF day + switch date come from Board Settings; a viewboard saved with no switch date follows the sheet
+        def if_ctx(t, cfg):
+            def h(route):
+                q = {k: v[0] for k, v in parse_qs(urlparse(route.request.url).query, keep_blank_values=True).items()}
+                body = {"ok": True, "config": cfg} if q.get("a") == "config" else dict(state, ok=True)
+                route.fulfill(status=200, content_type="application/json", headers={"Access-Control-Allow-Origin": "*"}, body=_json.dumps(body))
+            c = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
+            c.add_init_script(init)
+            c.add_init_script("(function(){var s=JSON.parse(localStorage.getItem('agendaBoard.settings')||'{}');"
+                              "s.switchDate='';s.ifDay=2;s.ifDayLater=2;localStorage.setItem('agendaBoard.settings',JSON.stringify(s));})()")
+            c.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
+            c.route("https://script.google.com/**", h)
+            pg = c.new_page(); pg.clock.install(time=t); pg.goto(f"http://127.0.0.1:{PORT}/index.html"); pg.wait_for_timeout(300)
+            pg.clock.fast_forward("00:03"); pg.wait_for_timeout(400)
+            return c, pg
+        good = {"IF day": "Tuesday", "IF day after switch": "Thu", "IF switch date": "1/5/2027"}
+        ctx, page = if_ctx("2027-01-07T10:00:00", good)
+        thu = page.evaluate("window.__agendaBoard.dayType(new Date())")
+        st = page.evaluate("(function(s){return [s.ifDay, s.ifDayLater, s.switchDate]})(window.__agendaBoard.settings())")
+        ctx.close()
+        ctx, page = if_ctx("2027-01-05T10:00:00", good); tue = page.evaluate("window.__agendaBoard.dayType(new Date())"); ctx.close()
+        ctx, page = if_ctx("2026-12-15T10:00:00", good); fall = page.evaluate("window.__agendaBoard.dayType(new Date())"); ctx.close()
+        ctx, page = if_ctx("2027-01-07T10:00:00", {"IF day": "banana", "IF day after switch": "someday", "IF switch date": "soon"})
+        bad = page.evaluate("(function(s){return [s.ifDay, s.ifDayLater, s.switchDate]})(window.__agendaBoard.settings())"); ctx.close()
+        ok = thu == "if" and tue == "regular" and fall == "if" and st == [2, 4, "2027-01-05"] and bad == [2, 2, ""]
+        print(("PASS" if ok else "FAIL"), f"{'IF day + switch from the sheet':34s}" + ("" if ok else f" {thu} {tue} {fall} {st} {bad}"))
+        failures += 0 if ok else 1
+
         # Warnings on the welcome screen: closing link missing; "tap once" for sound until the first touch
         ctx = browser.new_context(viewport={"width": 1600, "height": 900}, timezone_id="America/New_York")
         ctx.route("https://docs.google.com/**", lambda r: r.fulfill(status=200, content_type="text/html", body="<p>stub</p>"))
