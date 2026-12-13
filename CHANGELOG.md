@@ -2,6 +2,10 @@
 
 
 
+## 2.42.1 — 2026-12-13 (privacy audit)
+- **Closing scores link is hidden.** In ☰ → Settings it shows as dots, like a password; 👁 shows it while you paste or check
+  it. The key in that link can read class lists and save playing-test scores, and Settings is open on the classroom viewboard.
+
 ## Concert display 1.2.2 — 2026-12-09 (Mat)
 - **Now Playing stays put.** The song title card stays big in the middle for the whole piece; it no longer slides down and
   shrinks after 40 seconds.

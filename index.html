@@ -1056,8 +1056,13 @@
     <div class="hint">A Google Drive PDF shared "Anyone with the link can view". Shows the 📖 Book button. Blank = no button.</div>
 
     <label class="f" for="sClosing">Closing scores link</label>
-    <input id="sClosing" placeholder="https://script.google.com/macros/s/…/exec?k=…">
-    <div class="hint">From the Daily Slides script (showClosingScoresLink). Blank = no ★ Closing button.</div>
+    <!-- 2.42.1 (privacy audit 12/13/2026): hidden like a password. The ?k= key in this link reads class lists and saves
+         playing-test scores, and this screen is open on the classroom viewboard. 👁 shows it while you paste or check it. -->
+    <div style="display:flex;gap:8px;align-items:center">
+      <input id="sClosing" type="password" autocomplete="off" spellcheck="false" style="flex:1" placeholder="https://script.google.com/macros/s/…/exec?k=…">
+      <button type="button" id="sClosingShow" aria-label="Show or hide the closing scores link" onclick="(function(){var i=document.getElementById('sClosing');i.type=i.type==='password'?'text':'password';})()">👁</button>
+    </div>
+    <div class="hint">From the Daily Slides script (showClosingScoresLink). Hidden because it holds a private key. Blank = no ★ Closing button.</div>
 
     <label class="f" for="sScoreMin">Closing scoreboard (minutes before class change)</label>
     <input id="sScoreMin" type="number" min="0" max="10">
@@ -1565,6 +1570,7 @@
     document.getElementById("sWeekend").value = settings.weekend;
     document.getElementById("sPack").value = settings.packMinutes;
     document.getElementById("sClosing").value = settings.closingUrl || "";
+    document.getElementById("sClosing").type = "password";   // 2.42.1: hidden again every time Settings opens
     document.getElementById("sBook").value = settings.bookUrl || "";
     document.getElementById("sScoreMin").value = settings.scoreMinutes;
     document.getElementById("sDesc").value = settings.closingDesc || "";
@@ -3631,7 +3637,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.42.0";
+  var BUILD = "2.42.1";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
