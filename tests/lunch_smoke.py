@@ -204,7 +204,35 @@ def main():
         pg.context.close()
         cfg["config"] = {"Lunch & Learn days": "banana"}
         pg = board("2026-11-16T11:20:00")
-        check("unreadable sheet days → Mon, Wed, Thu, Fri", is_open(pg))
+        check("unreadable sheet days → built-in Auto (Mon is on)", is_open(pg))
+        pg.context.close()
+        # 2.44.0 Auto (Mat 12/13): every weekday but the IF day, following the mid-year switch (IF day + switch from the sheet)
+        cfg["config"] = {"Lunch & Learn days": "Auto", "IF day": "Tuesday", "IF day after switch": "Thursday", "IF switch date": "1/5/2027"}
+        pg = board("2026-12-15T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)                                   # a fall Tuesday = IF day
+        check("Auto, fall Tue (IF day): off", not is_open(pg))
+        pg.click("#btnMenu"); pg.wait_for_timeout(100)
+        check("Auto menu wording", "Mon, Wed, Thu, Fri (every day but the IF day)" in pg.inner_text("#llSub8th"), pg.inner_text("#llSub8th"))
+        pg.context.close()
+        pg = board("2026-12-17T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)                                   # a fall Thursday
+        check("Auto, fall Thu: on", is_open(pg))
+        pg.context.close()
+        pg = board("2027-01-12T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)                                   # a spring Tuesday (after the switch)
+        check("Auto, spring Tue: on", is_open(pg))
+        pg.context.close()
+        pg = board("2027-01-12T10:00:00"); pg.clock.run_for(2000); pg.wait_for_timeout(200)                                   # same day before lunch: the menu is reachable
+        pg.click("#btnMenu"); pg.wait_for_timeout(100)
+        check("Auto menu wording after switch", "Mon, Tue, Wed, Fri" in pg.inner_text("#llSub8th"), pg.inner_text("#llSub8th"))
+        pg.context.close()
+        pg = board("2027-01-14T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)                                   # a spring Thursday = IF day
+        check("Auto, spring Thu (IF day): off", not is_open(pg))
+        pg.context.close()
+        cfg["config"] = {"IF day": "Tuesday", "IF day after switch": "Thursday", "IF switch date": "1/5/2027"}
+        pg = board("2027-01-14T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)                                   # no Lunch & Learn days row → built-in Auto
+        check("no row → Auto: spring Thu off", not is_open(pg))
+        pg.context.close()
+        cfg["config"] = {"Lunch & Learn days": "Mon, Wed, Thu, Fri", "IF day": "Tuesday", "IF day after switch": "Thursday", "IF switch date": "1/5/2027"}
+        pg = board("2027-01-14T11:19:00"); pg.clock.run_for(2000); pg.clock.fast_forward("01:00"); pg.wait_for_timeout(200)
+        check("a typed list still wins over Auto (spring Thu on)", is_open(pg))
         pg.context.close()
         cfg["config"] = {}
         browser.close()

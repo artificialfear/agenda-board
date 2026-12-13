@@ -2,6 +2,13 @@
 
 
 
+## 2.44.0 — 2026-12-13 (one place for the IF switch)
+- **The IF day now comes from the Raven Band Hub.** ClosingScores v1.17 reads Hub Settings → IF Day, IF Day After Switch,
+  IF Switch Date and hands them to the board (and the lesson plan generator) through a=config. Board Settings rows of the
+  same names are only a backup now (used if the Hub can't be read or its row is blank).
+- **Lunch & Learn "Auto".** Lunch & Learn days = "Auto" (also the built-in default) means every weekday except that day's IF
+  day, so it moves from Tuesday-off to Thursday-off by itself at the switch (Mat: Tuesday is off because it's the IF day).
+  A typed list ("Mon, Wed, Thu, Fri") still wins. The ☰ menu says "usual days: … (every day but the IF day)".
 ## 2.43.0 — 2026-12-13 (semester switch)
 - **IF day comes from the sheet.** New Board Settings rows "IF day", "IF day after switch" and "IF switch date" (e.g.
   Tuesday · Thursday · 1/5/2027) win over the viewboard's own Settings, like the other rows. Before, the switch date was
