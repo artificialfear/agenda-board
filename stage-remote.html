@@ -42,7 +42,7 @@
   .list button.stage { color: var(--ice2); font-size: 15px; }
   .list button.on { background: var(--gold); color: var(--deep); font-weight: 600; }
   .join { text-align: center; padding: 30px 10px; }
-  .join input { width: 9ch; text-align: center; font-size: 34px; letter-spacing: .25em; text-transform: uppercase; padding: 8px;
+  .join input { width: 11ch; font-size: 26px; text-align: center; font-size: 34px; letter-spacing: .25em; text-transform: uppercase; padding: 8px;
     border-radius: 12px; border: 2px solid var(--line); background: var(--sky); color: #fff; }
   .join button { display: block; margin: 16px auto 0; border: 0; border-radius: 12px; padding: 14px 30px; background: var(--gold); color: var(--deep);
     font-weight: 600; font-size: 18px; }
@@ -54,8 +54,8 @@
 <div class="top"><h1>Concert Remote</h1><div class="conn wait" id="conn"><i></i><span>Not connected</span></div></div>
 <main>
   <div class="card join" id="join">
-    <p>Enter the code from the board<br>(tap the board, the code is in the bottom bar)</p>
-    <input id="code" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <p id="joinMsg">Scan the QR code on the board, or type its code<br>(tap the board, open the Program list: like ABCD-K7Q2MX)</p>
+    <input id="code" maxlength="11" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <button id="go">Connect</button>
   </div>
   <div id="app" class="hide">
@@ -82,7 +82,9 @@
   var SCENE_NAMES = { rotate: "Scene: Rotate", aurora: "Scene: Lights", crystals: "Scene: Crystals", flake: "Scene: Snowflake" };
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
-  var peer = null, conn = null, code = null, S = null, listKey = "";
+  // code + key (12/13/2026): the board only listens to a phone that has both (the QR, or the "ABCD-K7Q2MX" pair)
+  var peer = null, conn = null, code = null, key = null, denied = false, S = null, listKey = "";
+  function pair() { return code + "-" + key; }
 
   function setConn(cls, text) { var c = $("conn"); c.className = "conn " + cls; c.lastChild.textContent = text; }
   // Commands go direct (PeerJS) when that link is open, otherwise through the web relay (STAGERELAY / ntfy.sh).
@@ -91,7 +93,7 @@
   function send(c, arg) {
     var m = { t: "cmd", c: c, arg: arg, id: cid() };
     if (conn && conn.open) { try { conn.send(m); return; } catch (e) {} }
-    if (relay) { STAGERELAY.pub(code, "c", m); return; }
+    if (relay) { STAGERELAY.pub(pair(), "c", m); return; }
     setConn("err", "Not connected - retrying");
   }
   function connStatus() {
@@ -147,19 +149,19 @@
   }
   function startRelay() {
     if (!window.STAGERELAY || relay) return;
-    relay = STAGERELAY.sub(code, "s", function (d) {
+    relay = STAGERELAY.sub(pair(), "s", function (d) {
       if (d && d.t === "state") { if (!relayOk) { relayOk = true; connStatus(); } gotState(d); }
     }, function (state) {
-      if (state === "open") STAGERELAY.pub(code, "c", { t: "hello", id: cid() });   // ask the board for its state
+      if (state === "open") STAGERELAY.pub(pair(), "c", { t: "hello", id: cid() });   // ask the board for its state
     });
     // keep asking until the board answers (it may not have been listening yet)
     var tries = 0, again = setInterval(function () {
       if (relayOk || (conn && conn.open) || ++tries > 20) { clearInterval(again); return; }
-      STAGERELAY.pub(code, "c", { t: "hello", id: cid() });
+      STAGERELAY.pub(pair(), "c", { t: "hello", id: cid() });
     }, 4000);
   }
   function connect() {
-    if (!code) return;
+    if (!code || !key || denied) return;
     setConn("wait", "Looking for board " + code + "...");
     startRelay();
     if (!window.PTNET || /[?&]nopeer=1\b/.test(location.search)) return;     // nopeer: relay only (tests)
@@ -168,6 +170,7 @@
       if (!peer || peer.destroyed) {
         peer = PTNET.makePeer();
         peer.on("error", function (err) {
+          if (denied) return;
           if (!relayOk) setConn("wait", err && err.type === "peer-unavailable" ? "Board " + code + " not found yet - check the code" : "Still trying " + code + "...");
           setTimeout(function () { if (!conn || !conn.open) dial(); }, 8000);
         });
@@ -177,6 +180,7 @@
     });
   }
   function dial() {
+    if (denied) return;
     if (!peer || peer.destroyed) { connect(); return; }
     if (conn && conn.open) return;
     var c = peer.connect(PREFIX + code, { reliable: true });
@@ -184,20 +188,29 @@
     var to = setTimeout(function () {                   // direct link never opened (firewall): drop it, the relay carries on
       if (conn === c && !c.open) { try { c.close(); } catch (e) {} conn = null; setTimeout(dial, 30000); }
     }, 12000);
-    c.on("open", function () { clearTimeout(to); connStatus(); try { c.send({ t: "hello", id: cid() }); } catch (e) {} });
-    c.on("data", function (d) { gotState(d); });
-    c.on("close", function () { clearTimeout(to); if (conn === c) { conn = null; if (relayOk) connStatus(); else setConn("wait", "Reconnecting..."); setTimeout(dial, 3000); } });
+    c.on("open", function () { clearTimeout(to); try { c.send({ t: "hello", k: key, id: cid() }); } catch (e) {} });
+    c.on("data", function (d) {
+      if (d && d.t === "denied") {                       // the board refused this key: stop for good (a new link starts over)
+        denied = true; conn = null; try { c.close(); } catch (e) {}
+        if (!relayOk) setConn("err", d.msg || "The board refused this remote.");
+        return;
+      }
+      if (d && d.t === "state" && !relayOk) connStatus();
+      gotState(d);
+    });
+    c.on("close", function () { clearTimeout(to); if (denied) return; if (conn === c) { conn = null; if (relayOk) connStatus(); else setConn("wait", "Reconnecting..."); setTimeout(dial, 3000); } });
     c.on("error", function () {});
   }
   $("go").onclick = function () {
-    var v = $("code").value.trim().toUpperCase();
-    if (!/^[A-Z]{4}$/.test(v)) { $("code").focus(); return; }
-    code = v;
-    try { history.replaceState(null, "", location.pathname + "?c=" + v + (PTNET.FAKE ? "&peerfake=1" : "")); } catch (e) {}
+    var v = $("code").value.trim().toUpperCase().replace(/\s+/g, ""), mm = v.match(/^([A-Z]{4})-?([A-Z2-9]{6})$/);
+    if (!mm) { $("joinMsg").innerHTML = "Type the whole code from the board, like <b>ABCD-K7Q2MX</b>."; $("code").focus(); return; }
+    code = mm[1]; key = mm[2]; denied = false;
+    try { history.replaceState(null, "", location.pathname + "?c=" + code + "&k=" + key + (PTNET.FAKE ? "&peerfake=1" : "")); } catch (e) {}
     connect();
   };
-  var m = location.search.match(/[?&]c=([A-Za-z]{4})/);
-  if (m) { code = m[1].toUpperCase(); $("code").value = code; connect(); }
+  var m = location.search.match(/[?&]c=([A-Za-z]{4})/), mk = location.search.match(/[?&]k=([A-Za-z2-9]{6})\b/);
+  if (m && mk) { code = m[1].toUpperCase(); key = mk[1].toUpperCase(); $("code").value = pair(); connect(); }
+  else if (m) { $("code").value = m[1].toUpperCase() + "-"; $("joinMsg").innerHTML = "This link is missing its key. Scan the QR code on the board again, or type the whole code (like <b>ABCD-K7Q2MX</b>)."; }
   document.addEventListener("visibilitychange", function () {       // phone woke up: make sure we're still connected
     if (document.visibilityState !== "visible" || !code) return;
     if (relay) STAGERELAY.pub(code, "c", { t: "hello", id: cid() });

@@ -2666,7 +2666,7 @@ var qrcode = function() {
   var PRESHOW_SECS = { title: 24, prog0: 13, prog1: 14, prog2: 13, prog3: 14, etq: 13, guest: 14 };
   var SCENES = ["aurora", "crystals", "flake"], SCENE_SECS = 150;
   var SETTLE_MS = 0;                // 0 = Now Playing never slides down (Mat 12/9); e.g. 40000 = slide to the bottom after 40 s
-  var STATE_KEY = "stage.state", CODE_KEY = "stage.code";
+  var STATE_KEY = "stage.state", CODE_KEY = "stage.code", KEY_KEY = "stage.key";
   var REMOTE_PREFIX = "ravenband-stage-v1-";
 
   function $(id) { return document.getElementById(id); }
@@ -3211,6 +3211,19 @@ var qrcode = function() {
   }
   var code = load(CODE_KEY) || newCode();
   save(CODE_KEY, code);
+  // Remote KEY (privacy audit 12/13/2026, Mat): the 4-letter code alone no longer controls the board. A secret key goes
+  // with it in the QR / the remote panel as one "ABCD-K7Q2MX" pair (never in the bottom-bar chip the audience can see).
+  // Direct (PeerJS): a phone must say hello with the key before it gets the program or can send a command.
+  // Web relay: the ntfy.sh channel name is built from the code AND the key, so the code alone can't even find it.
+  function newKey() {
+    var A = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789", b = new Uint8Array(6), k = "";
+    try { crypto.getRandomValues(b); } catch (e) { for (var j = 0; j < 6; j++) b[j] = Math.floor(Math.random() * 256); }
+    for (var i = 0; i < 6; i++) k += A[b[i] % A.length];
+    return k;
+  }
+  var key = load(KEY_KEY);
+  if (!/^[A-Z2-9]{6}$/.test(key || "")) { key = newKey(); save(KEY_KEY, key); }
+  function pair() { return code + "-" + key; }
   function stateMsg() {
     return { t: "state", mode: st.mode, idx: st.idx, clear: st.clear, scene: st.scene, phase: view.phase,
       items: ITEMS.map(function (it) { return { k: it.k, label: it.label, band: it.b != null ? CONCERT.bands[it.b].name : "" }; }),
@@ -3219,7 +3232,7 @@ var qrcode = function() {
   function broadcast() {
     var m = null;
     conns.forEach(function (c) { if (c.open) { try { c.send(m || (m = stateMsg())); } catch (e) {} } });
-    if (relayUsed && relay && window.STAGERELAY) STAGERELAY.pub(code, "s", m || (m = stateMsg()));
+    if (relayUsed && relay && window.STAGERELAY) STAGERELAY.pub(pair(), "s", m || (m = stateMsg()));
   }
   function remoteUp() { return netState === "on" || relayState === "open"; }
   function paintRemote() {
@@ -3228,10 +3241,10 @@ var qrcode = function() {
     if (NOREMOTE) { chip.textContent = ""; box.innerHTML = ""; return; }
     if (remoteUp()) {
       var how = (netState === "on" ? "direct" : "") + (netState === "on" && relayState === "open" ? " + " : "") + (relayState === "open" ? "web relay" : "");
-      chip.innerHTML = "Phone remote code: <b>" + code + "</b>" + (conns.length ? " &middot; " + conns.length + " direct" : "") + (relayUsed ? " &middot; relay in use" : "");
-      var qr = window.PTNET && PTNET.qrSvg ? PTNET.qrSvg(url + "?c=" + code) : "";
+      chip.innerHTML = "Phone remote ready (code in the Program list)" + (conns.length ? " &middot; " + conns.length + " direct" : "") + (relayUsed ? " &middot; relay in use" : "");
+      var qr = window.PTNET && PTNET.qrSvg ? PTNET.qrSvg(url + "?c=" + code + "&k=" + key) : "";
       box.innerHTML = (qr ? "<div class='qr'>" + qr + "</div>" : "") + "<div><p>Phone remote: scan, or open<br>" + esc(url.replace(/^https?:\/\//, "")) +
-        "</p><p>Code <b>" + code + "</b></p><p style='font-size:1.8vmin'>Ready: " + how + "</p></div>";
+        "</p><p>Code <b>" + pair() + "</b></p><p style='font-size:1.8vmin'>Ready: " + how + "</p></div>";
     } else {
       chip.textContent = netState === "wait" || relayState === "wait" ? "Phone remote: connecting..." : "Phone remote: not available (no internet) - touch / clicker still work";
       box.innerHTML = "<div><p>" + esc(chip.textContent) + "</p></div>";
@@ -3246,12 +3259,12 @@ var qrcode = function() {
   function startRelay() {
     if (NOREMOTE || !window.STAGERELAY) return;
     if (relay) relay.close();
-    var myCode = code;
+    var myPair = pair();
     relayState = "wait"; paintRemote();
-    relay = STAGERELAY.sub(myCode, "c", function (d) {
-      if (myCode !== code) return;
+    relay = STAGERELAY.sub(myPair, "c", function (d) {
+      if (myPair !== pair()) return;
       if (!relayUsed) { relayUsed = true; paintRemote(); }
-      onRemoteMsg(d, function () { STAGERELAY.pub(code, "s", stateMsg()); });
+      onRemoteMsg(d, function () { STAGERELAY.pub(pair(), "s", stateMsg()); });
     }, function (state) { relayState = state === "open" ? "open" : "wait"; paintRemote(); });
   }
   function startNet() {
@@ -3265,8 +3278,19 @@ var qrcode = function() {
       peer = p;
       p.on("open", function () { netState = "on"; paintRemote(); });
       p.on("connection", function (c) {
-        c.on("open", function () { conns.push(c); paintRemote(); try { c.send(stateMsg()); } catch (e) {} });
-        c.on("data", function (d) { onRemoteMsg(d, function () { try { c.send(stateMsg()); } catch (e) {} }); });
+        // nothing is sent and no command runs until the phone's hello carries the key
+        c.on("data", function (d) {
+          if (conns.indexOf(c) < 0) {
+            if (d && d.t === "hello" && typeof d.k === "string" && d.k.toUpperCase() === key) {
+              conns.push(c); paintRemote(); try { c.send(stateMsg()); } catch (e) {}
+            } else {
+              try { c.send({ t: "denied", msg: "This remote link is out of date. Scan the code on the board again." }); } catch (e) {}
+              setTimeout(function () { try { c.close(); } catch (e) {} }, 300);
+            }
+            return;
+          }
+          onRemoteMsg(d, function () { try { c.send(stateMsg()); } catch (e) {} });
+        });
         c.on("close", function () { conns = conns.filter(function (x) { return x !== c; }); paintRemote(); });
         c.on("error", function () {});
       });
@@ -3294,7 +3318,7 @@ var qrcode = function() {
   setTimeout(startRelay, 600);
   window.__stageFit = fitCard;
   window.__stage = { cmd: cmd, st: st, items: ITEMS, view: function () { return view; }, curKey: function () { return curKey; },
-    net: function () { return { state: netState, relay: relayState, relayUsed: relayUsed, code: code, conns: conns.length }; },
+    net: function () { return { state: netState, relay: relayState, relayUsed: relayUsed, code: code, key: key, conns: conns.length }; },
     fit: fitCard,
     preshowTo: function (key) { var i = PRESHOW_ORDER.indexOf(key); if (i >= 0) { pre.i = i; pre.until = Date.now() + PRESHOW_SECS[key] * 1000; render(); } } };
 })();
