@@ -142,6 +142,8 @@ def main():
         ph.goto(base + "stage-remote.html?peerfake=1&c=" + net["code"] + "&k=" + net["key"]); ph.wait_for_timeout(1500)
         check("remote connects and shows the board state", "Connected" in ph.inner_text("#conn") and "Concert scenery" in ph.inner_text("#now"),
               ph.inner_text("#conn"))
+        check("the right key gets the direct link (not just the relay)", pg.evaluate("__stage.net().conns") >= 1 and "web relay" not in ph.inner_text("#conn"),
+              str(pg.evaluate("__stage.net()")) + " " + ph.inner_text("#conn"))
         ph.click("#next"); ph.wait_for_timeout(800)
         check("remote Next drives the board", pg.evaluate("__stage.st.mode") == "manual" and pg.evaluate("__stage.st.idx") >= 1)
         ph.click("#list button:has-text('Star-Taker')"); ph.wait_for_timeout(800)
