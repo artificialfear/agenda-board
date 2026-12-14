@@ -195,7 +195,7 @@
         if (!relayOk) setConn("err", d.msg || "The board refused this remote.");
         return;
       }
-      if (d && d.t === "state" && !relayOk) connStatus();
+      if (d && d.t === "state") connStatus();            // direct link proven: say so (even if the relay answered first)
       gotState(d);
     });
     c.on("close", function () { clearTimeout(to); if (denied) return; if (conn === c) { conn = null; if (relayOk) connStatus(); else setConn("wait", "Reconnecting..."); setTimeout(dial, 3000); } });
