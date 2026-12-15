@@ -174,7 +174,7 @@
           if (!relayOk) setConn("wait", err && err.type === "peer-unavailable" ? "Board " + code + " not found yet - check the code" : "Still trying " + code + "...");
           setTimeout(function () { if (!conn || !conn.open) dial(); }, 8000);
         });
-        peer.on("disconnected", function () { try { peer.reconnect(); } catch (e) {} });
+        peer.on("disconnected", function () { setTimeout(function () { try { if (!peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) {} }, 3000); });
         peer.on("open", dial);
       } else dial();
     });

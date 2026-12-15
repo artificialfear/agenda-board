@@ -85,7 +85,7 @@
 <script src="nozoom.js?v=2.30.0"></script>
 <script src="rhythmtime.js?v=2.30.0"></script>
 <script src="ptnet.js?v=2.30.0"></script>
-<script src="rtap.js?v=2.30.0"></script>
+<script src="rtap.js?v=2.44.1"></script>
 <script>
 (function () {
   "use strict";
@@ -131,6 +131,7 @@
       });
       p.on("error", function (e) {
         if (p !== peer) return;
+        if (connected && conn && conn.open) return;   // still talking to the board: the connection service isn't needed
         setConn("err");
         if (e && e.type === "peer-unavailable" && phase === "connect") draw("Can't find the board for code <b>" + esc(code) + "</b>. Check the code on the board.");
         if (e && ["network", "server-error", "socket-error", "browser-incompatible"].indexOf(e.type) >= 0 && phase === "connect")

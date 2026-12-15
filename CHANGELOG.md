@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.44.1 — 2026-12-15 (hidden failures)
+- **Devices stay connected when the outside connection service drops.** A few seconds' hiccup used to kick off every student iPad
+  in Rhythm Tap, the Playing Test phone remote and the concert display remote. Now connected devices carry on and only new ones wait.
+- **Playing Test scores reach the sheet even if the board's browser can't save** (storage full or turned off).
+- **Closing scores retry by themselves** after a failed save, and a save Google never answers is given up after 45 seconds instead
+  of blocking every save behind it.
+- A missed class job still caps Effort at 2 if the scores couldn't be read on the first try.
+- Rhythm Tap asks for the name list again if it didn't load. Today's music on the map retries after a minute instead of ten.
+- Closing the class jobs check shows its button at once.
+
 
 
 ## 2.44.0 — 2026-12-13 (one place for the IF switch)
