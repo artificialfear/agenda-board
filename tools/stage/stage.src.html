@@ -860,10 +860,12 @@ body.awake #ui { transform: translateY(0); }
         c.on("close", function () { conns = conns.filter(function (x) { return x !== c; }); paintRemote(); });
         c.on("error", function () {});
       });
-      p.on("disconnected", function () { try { if (!p.destroyed) p.reconnect(); } catch (e) {} });
+      p.on("disconnected", function () { setTimeout(function () { try { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); } catch (e) {} }, 3000); });
       p.on("error", function (err) {
         var type = err && err.type;
         if (type === "peer-unavailable") return;                   // a remote with an old code; ignore
+        // the connection service dropped, but a phone is already connected straight to the board: keep it ("disconnected" redials)
+        if (peer === p && !p.destroyed && conns.some(function (c) { return c.open; })) return;
         try { p.destroy(); } catch (e) {}
         if (peer !== p) return;
         peer = null; conns = [];

@@ -40,8 +40,14 @@
   ];
 
   function $(id) { return document.getElementById(id); }
-  function load(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // if the browser can't save (storage full or off), keep the newest copy in memory so nothing is lost while the board is open
+  var mem = {};
+  function load(k) { if (mem[k]) return JSON.parse(mem[k]); try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function save(k, v) {
+    delete mem[k];
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+    catch (e) { if (v != null) mem[k] = JSON.stringify(v); }
+  }
   function today() { return B.ymd(B.now()); }
 
   // "11:15-11:40" / "11:15 AM – 11:40 AM" / "12:15-12:35" → [startMin, endMin] (hours 1–6 without AM/PM = afternoon)

@@ -41,7 +41,7 @@ def main():
         a = q.get("a")
         if a == "ptest":
             body = {"ok": True, "block": q["block"], "date": "2026-11-12", "test": slide.get(q["block"], ""), "makeup": makeup.get(q["block"]), "students": STUDENTS,
-                    "scores": {"e5": {"s": "2", "note": "from the sheet", "test": "x"}} if q["block"] == "3rd" else {}}
+                    "scores": {"e5": {"s": "2", "note": "zz-private-note", "test": "x"}} if q["block"] == "3rd" else {}}
         elif a == "ptscore":
             saved.append(q)
             body = {"ok": True, "saved": {"id": q["id"], "s": q["s"], "note": q.get("note", "")}}
@@ -69,7 +69,7 @@ def main():
         check("wheel has every First L.", wheel == ["Ana R.", "Ben K.", "Cy L.", "Dee M.", "Eli P."], wheel)
         if len(sys.argv) > 1:
             page.screenshot(path=sys.argv[1] + "/ptest_start.png")
-        check("no scores drawn on the board", "from the sheet" not in page.content() and "2 Approaching" not in txt)
+        check("no scores drawn on the board", "zz-private-note" not in page.content() and "2 Approaching" not in txt)
 
         # 2.5.1: the wheel fills the right side; the pointer tip reaches over the rim.
         # 2.5.3: also on a browser without CSS aspect-ratio (the ViewBoard): switch the rule off and draw again

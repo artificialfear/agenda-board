@@ -81,8 +81,14 @@
   var CODE_KEY = "agendaBoard.rtapCode";       // { date, code }
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function load(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // if the browser can't save (storage full or off), keep the newest copy in memory so nothing is lost while the board is open
+  var mem = {};
+  function load(k) { if (mem[k]) return JSON.parse(mem[k]); try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function save(k, v) {
+    delete mem[k];
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+    catch (e) { if (v != null) mem[k] = JSON.stringify(v); }
+  }
   function today() { return B.ymd(B.now()); }
 
   // ---------------------------------------------------------------- card in the rhythm view
@@ -192,7 +198,9 @@
       roster = (j.students || []).map(function (s) { return { id: s.id, n: s.n }; });
       conns.forEach(function (c) { if (c.hi) send(c, rosterMsg()); });
       paint();
-    }).catch(function () {});
+    }).catch(function () {                     // no names to pick from yet: ask again (a saved list is fine as it is)
+      if (on && block === b && !roster.length) setTimeout(function () { if (on && block === b && !roster.length) loadRoster(); }, 8000);
+    });
   }
   function rosterMsg() { return { type: "roster", block: block, students: roster }; }
 
@@ -214,11 +222,16 @@
       p.on("disconnected", function () {
         if (p !== peer) return;
         status = "wait"; paint();
-        setTimeout(function () { try { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); } catch (e) {} }, 2000);
+        redial(p);
       });
       p.on("error", function (e) {
         if (p !== peer) return;
         var t = e && e.type;
+        // The connection service is only needed to ADD a device. Devices already connected talk straight to the board, so
+        // leave them alone and keep redialing the service in the background.
+        if (conns.some(function (c) { return c.open; }) && ["unavailable-id", "network", "server-error", "socket-error", "socket-closed"].indexOf(t) >= 0) {
+          status = "wait"; paint(); redial(p); return;
+        }
         if (t === "unavailable-id") { retries++; if (retries > 4) { save(CODE_KEY, null); retries = 0; } restart(3000); return; }
         if (["network", "server-error", "socket-error", "socket-closed", "browser-incompatible", "ssl-unavailable"].indexOf(t) >= 0) {
           status = "err"; err = "Can't reach the connection service (the school network may block it). Retrying…"; paint(); restart(8000);
@@ -226,6 +239,15 @@
       });
     });
     NET.qrReady(function () { paint(); });
+  }
+  var redialT = null;
+  function redial(p) {
+    clearTimeout(redialT);
+    redialT = setTimeout(function () {
+      if (p !== peer || p.destroyed || p.open) return;
+      try { if (p.disconnected) p.reconnect(); } catch (e) {}
+      redial(p);
+    }, 3000);
   }
   function restart(ms) {
     clearTimeout(restartT);
@@ -379,7 +401,7 @@
     qrBig.innerHTML = '<div class="q-qr">' + qr + '</div><div class="q-side"><h2>📱 Scan to join</h2>' +
       '<div class="q-or">or open the tap page and type</div><div class="q-code">' + esc(code || "…") + "</div>" +
       '<div class="q-url">' + esc(tapUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) + "</div>" +
-      '<div class="q-n">' + (status === "ready" ? "<b>" + n + "</b> " + (n === 1 ? "student" : "students") + " ready" : "Connecting…") + "</div>" +
+      '<div class="q-n">' + (status === "ready" || n ? "<b>" + n + "</b> " + (n === 1 ? "student" : "students") + " ready" : "Connecting…") + "</div>" +
       '<div class="q-close">Tap anywhere to close</div></div>';
   }
   function qrShow() { qrOpen = true; qrPaint(); qrBig.classList.add("open"); }
@@ -417,7 +439,7 @@
       card.innerHTML = head + '<div class="rt-join"><div class="rt-qr">' + qr + '</div><div><div class="rt-wait">Scan, or open the tap page and type</div>' +
         '<div class="rt-code">' + esc(code || "…") + '</div><div class="rt-url">' + esc(tapUrl().replace(/^https?:\/\//, "").replace(/\?.*$/, "")) + "</div></div></div>" +
         (status === "err" ? '<div class="rt-n err">' + esc(err) + "</div>" :
-          '<div class="rt-n">' + (status === "ready" ? n + (n === 1 ? " student" : " students") + " ready" +
+          '<div class="rt-n">' + (status === "ready" || n ? n + (n === 1 ? " student" : " students") + " ready" +
             (view === "round" ? " · tapping now!" : " · press ▶ Count off") : "Connecting…") + "</div>");
     }
     fit();

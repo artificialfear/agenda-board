@@ -131,6 +131,7 @@
       });
       p.on("error", function (e) {
         if (p !== peer) return;
+        if (connected && conn && conn.open) return;   // still talking to the board: the connection service isn't needed
         connected = false;
         setConn("err", e && e.type === "peer-unavailable" ? "Board " + code + " not found — retrying" : "Connection problem — retrying");
         if (e && e.type === "peer-unavailable") $("main").innerHTML = '<div class="msg">Board <b>' + esc(code) + '</b> isn\'t answering. Is the Playing Test showing on the board? On the board tap 📱 Remote and check the code.</div>' + codeForm();

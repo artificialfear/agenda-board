@@ -1,5 +1,14 @@
 # Agenda Board — handoff
 
+## 12/15/2026: hidden failures (build 2.44.1, branch overnight-2026-12-15 until Mat merges)
+- PeerJS's cloud is only needed to ADD devices: ptest.js / rtap.js / stage.src keep live connections on service errors and `redial()`;
+  remote.html / tap.html ignore service errors while connected.
+- ptest / rtap / lunch `save()` falls back to memory when localStorage throws. `scoresCall` gives up after 45 s; a failed `set` retries
+  every 20 s up to 8 times (`op.tries`); `jobEffortCap` retries while the job is still marked missed.
+- tests/outage_smoke.py (7, fails 4+ on 2.44.0) uses the real PeerJS library and a local server. Run suites one at a time: five at once
+  makes lunch_smoke miss its timing.
+- ptest_smoke "no scores drawn" looks for a unique marker now (a code comment had matched the old phrase).
+
 ## ▶ START HERE — session summary 11/18/2026 (live: board 2.40.0 MAP schedule — see 12/7 — see 12/3 + 12/1 below, ClosingScores v1.16 @19, AgendaFill v1.2, Dojo v82)
 **Where things are**
 - Apps Script project "Class Agenda – Daily Slide Updater" 1tptuE3iTnOfA3KI-tAFGK6qCTdEKTFgWh6OiK6WpGoKXvKDLe9tdj_TG (ClosingScores.gs,
@@ -251,7 +260,7 @@
   Deployed v82 on AKfycby6Jxj… (same URL). Not in a repo.
 
 ## 11/18/2026 10:30 PM: playing test make-ups (build 2.28.0 + ClosingScores v1.13, deployed @16, live hash = main; live a=ptest 6th → makeup Technique Builder 3 (#9) 11/17)
-- Neriah S. (6th) make-up on 11/18 saved as "Playing test"; I renamed that row (Playing Tests D82) to "Technique Builder 3 (#9)".
+- A 6th grader's make-up on 11/18 saved as "Playing test"; I renamed that row (Playing Tests D82) to "Technique Builder 3 (#9)".
 - a=ptest returns makeup {test, date} = block's latest non-generic test before today, ≤30 days (boardPtMakeup_). ptest.js
   testText: slide name (not generic) → typed menu text → makeup → "Playing test"; makeupNote() labels board (#ptTestH) + remote.
   active() still only follows the slide/menu. ptest_smoke 36, ptest_gs_test (both break-checked).

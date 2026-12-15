@@ -25,8 +25,14 @@
 
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
-  function load(k) { try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
-  function save(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  // if the browser can't save (storage full or off), keep the newest copy in memory so nothing is lost while the board is open
+  var mem = {};
+  function load(k) { if (mem[k]) return JSON.parse(mem[k]); try { var v = localStorage.getItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } }
+  function save(k, v) {
+    delete mem[k];
+    try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
+    catch (e) { if (v != null) mem[k] = JSON.stringify(v); }
+  }
   function today() { return B.ymd(B.now()); }
   function spinMs() { return window.__ptSpinMs || 4600; }
 
@@ -594,11 +600,16 @@
       p.on("disconnected", function () {
         if (p !== peer) return;
         hostStatus = "wait"; paintRemote();
-        setTimeout(function () { try { if (p === peer && !p.destroyed && p.disconnected) p.reconnect(); } catch (e) {} }, 2000);
+        redial(p);
       });
       p.on("error", function (e) {
         if (p !== peer) return;
         var t = e && e.type;
+        // The connection service is only needed to ADD a device. Devices already connected talk straight to the board, so
+        // leave them alone and keep redialing the service in the background.
+        if (conns.some(function (c) { return c.open; }) && ["unavailable-id", "network", "server-error", "socket-error", "socket-closed"].indexOf(t) >= 0) {
+          hostStatus = "wait"; paintRemote(); redial(p); return;
+        }
         if (t === "unavailable-id") {             // usually this board's own last session, still registered after a reload
           idRetries++;
           if (idRetries > 4) { save(CODE_KEY, null); idRetries = 0; }
@@ -610,6 +621,15 @@
         }
       });
     });
+  }
+  var redialT = null;
+  function redial(p) {
+    clearTimeout(redialT);
+    redialT = setTimeout(function () {
+      if (p !== peer || p.destroyed || p.open) return;
+      try { if (p.disconnected) p.reconnect(); } catch (e) {}
+      redial(p);
+    }, 3000);
   }
   function restart(ms) {
     clearTimeout(restartT);
@@ -666,7 +686,7 @@
     var s = $("ptRStatus");
     s.className = "pt-status " + (hostStatus === "err" ? "err" : n ? "ok" : "");
     s.textContent = !String(B.settings().ptPin || "").trim() ? "⚠ Set a \"Playing Test PIN\" in the Board Settings sheet first." :
-      hostStatus === "err" ? hostErr : hostStatus === "ready" ? (n ? "✓ " + n + " remote" + (n > 1 ? "s" : "") + " connected" : "Ready: waiting for your phone…") : "Starting…";
+      hostStatus === "err" ? hostErr : hostStatus === "ready" || n ? (n ? "✓ " + n + " remote" + (n > 1 ? "s" : "") + " connected" : "Ready: waiting for your phone…") : "Starting…";
   }
 
   // tests

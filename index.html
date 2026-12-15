@@ -2555,7 +2555,7 @@
     scoresCall({ a: "today", block: blk }).then(function (j) {
       if (mapToday.block !== blk) return;
       mapToday.songs = (j.songs || []).map(function (x) { return x.key; }); mapTodayShow();
-    }).catch(function () {});
+    }).catch(function () { if (mapToday.block === blk) mapToday.at = Date.now() - 9 * 60000; });   // try again in a minute
   }
   function mapOpen() {
     var blk = shownKey && shownKey !== "welcome" ? shownKey : "";
@@ -2777,7 +2777,10 @@
       var d = sc.data[params.block];
       return new Promise(function (ok) { setTimeout(function () { ok(Object.assign({}, d, { ok: true })); }, 150); });
     }
-    return fetch(scoresUrl(params), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
+    // a stalled network must not leave "Saving…" up forever (every later save waits behind it)
+    var gaveUp, limit = new Promise(function (ok, no) { gaveUp = setTimeout(function () { no(new Error("Google took too long to answer")); }, 45000); });
+    return Promise.race([fetch(scoresUrl(params), { cache: "no-store" }).then(function (r) { return r.json(); }), limit]).then(function (j) {
+      clearTimeout(gaveUp);
       if (!j || !j.ok) throw new Error((j && j.error) || "No answer");
       return j;
     });
@@ -2896,6 +2899,9 @@
     }).catch(function (e) {
       sc.busy = false; sc.failed = op;
       scoresMsg("Not saved: " + e.message, true, true); scoresPaint();
+      // also tries again by itself: after the bell the scoreboard is closed and nobody would see the button
+      op.tries = (op.tries || 0) + 1;
+      if (op.tries <= 8) setTimeout(function () { if (sc.failed === op) { sc.failed = null; scoresFlush(); } }, 20000);
     });
   }
   document.getElementById("btnScores").onclick = function () { scoresOpen(false); };
@@ -3055,7 +3061,7 @@
   }
   // Today's Effort for that block: 3 → 2 on the slide. Works with the scoreboard closed too (Stage Managers are checked
   // after the bell, when the scoreboard is already gone).
-  function jobEffortCap(blk) {
+  function jobEffortCap(blk, tries) {
     if (!settings.closingUrl) return;
     (sc.data[blk] ? Promise.resolve(sc.data[blk]) : scoresLoad(blk)).then(function (d) {
       var c = d ? todayCol(d.days) : -1; if (c < 0) return;
@@ -3067,7 +3073,9 @@
       });
       if (sc.block === blk) scoresPaint();
       scoresFlush();
-    }).catch(function () {});
+    }).catch(function () {                              // couldn't read the scores: try again, if the job is still marked missed
+      if ((tries || 0) < 8) setTimeout(function () { if (percMissToday(blk)) jobEffortCap(blk, (tries || 0) + 1); }, 20000);
+    });
   }
   // Absent: the next one in line steps in, and (2.25.0, Mat 11/17) the absent student does the job at the next class
   // (perc.owe). rec.subs remembers each swap so a mistaken tap can be undone.
@@ -3192,7 +3200,7 @@
   }
   document.getElementById("btnJobs").onclick = function () { var b = jobsDefaultBlock(); if (b) jobsChkOpen(b, "all"); };
   document.getElementById("jRows").addEventListener("click", jobsClick(function () { return jobsBlk; }));
-  document.getElementById("jClose").addEventListener("click", function (e) { e.stopPropagation(); jobsChkClose(); });
+  document.getElementById("jClose").addEventListener("click", function (e) { e.stopPropagation(); jobsChkClose(); packCheck(); });   // pill appears at once
   jobsEl.addEventListener("click", function (e) { if (e.target === jobsEl) jobsChkClose(); });
 
   // the pack-up screen: who's on duty for each job + what to do
@@ -3659,7 +3667,7 @@
   // 2.5.2: self-update (Mat 11/12: the ViewBoard's browser kept an old copy after a refresh). Every 5 minutes the board asks
   // for version.json (never cached); when it names a newer build it reloads with ?v=<build>, which no cache has seen.
   // Never in the middle of a wheel spin, and at most once per build per 10 minutes (no reload loops).
-  var BUILD = "2.44.0";
+  var BUILD = "2.44.1";
   function checkBuild() {
     if (TEST) return;
     fetch("version.json?_=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (j) {
@@ -3693,9 +3701,9 @@
 })();
 </script>
 <script src="ptnet.js?v=2.36.0"></script>
-<script src="ptest.js?v=2.36.0"></script>
-<script src="lunch.js?v=2.44.0"></script>
-<script src="rtap.js?v=2.36.0"></script>
+<script src="ptest.js?v=2.44.1"></script>
+<script src="lunch.js?v=2.44.1"></script>
+<script src="rtap.js?v=2.44.1"></script>
 <script src="season.js?v=2.36.0"></script>
 <script src="concert.js?v=2.41.0"></script>
 </body>
